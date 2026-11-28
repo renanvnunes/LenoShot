@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media;
 using LenoShot.Services;
@@ -6,9 +7,20 @@ namespace LenoShot;
 
 internal static class Program
 {
+    [DllImport("libc", EntryPoint = "unsetenv")]
+    private static extern int UnsetEnv(string name);
+
     [STAThread]
     public static int Main(string[] args)
     {
+        // No Linux, o X11 do Avalonia conecta no gerenciador de sessão (ICE) quando
+        // SESSION_MANAGER está definido; se ele não responde (comum no autostart do login)
+        // o processo morre com "ICE default IO error handler". O app não precisa disso.
+        if (OperatingSystem.IsLinux())
+        {
+            try { UnsetEnv("SESSION_MANAGER"); } catch { /* sem libc: segue */ }
+        }
+
         var command = args.Length > 0 ? string.Join(' ', args) : "daemon";
 
         // Usado pelo empacotamento: gera os ícones e sai, sem abrir o app
