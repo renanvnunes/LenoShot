@@ -97,6 +97,21 @@ internal static class PlatformWindow
             X11Window.FocusInput(window);
     }
 
+    /// <summary>
+    /// Põe as janelas acima de todas as outras, sem ativá-las, na ordem dada (a última fica por
+    /// cima). Janelas override-redirect não são mantidas no topo pelo gerenciador de janelas
+    /// (o Topmost não vale para elas): sem isso, clicar em outro app o coloca por cima delas.
+    /// </summary>
+    public static void RaiseToTop(IReadOnlyList<IntPtr> windows)
+    {
+        if (windows.Count == 0)
+            return;
+        if (OperatingSystem.IsWindows())
+            Win32Window.RaiseToTop(windows);
+        else
+            X11Window.RaiseToTop(windows);
+    }
+
     /// <summary>Posição e tamanho reais da janela na tela.</summary>
     public static PixelRect? GetRect(IntPtr window) =>
         OperatingSystem.IsWindows() ? Win32Window.GetRect(window) : X11Window.GetRect(window);

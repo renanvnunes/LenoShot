@@ -22,13 +22,43 @@ public static class SystemIntegration
         ? "/usr/bin/LenoShot"
         : Path.Combine(Home, ".local", "bin", "LenoShot");
 
+    // ───────────── Sessão Wayland ─────────────
+
+    /// <summary>
+    /// Sessão Wayland no Linux. O LenoShot captura e grava pelo X11 (XGetImage, x11grab): no
+    /// Wayland ele roda pelo XWayland e só enxerga as janelas do XWayland, então as capturas e
+    /// os vídeos saem pretos ou incompletos. LENOSHOT_ALLOW_WAYLAND=1 ignora a verificação.
+    /// </summary>
+    public static bool IsUnsupportedWaylandSession
+    {
+        get
+        {
+            if (!OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("LENOSHOT_ALLOW_WAYLAND") == "1")
+                return false;
+            var session = Environment.GetEnvironmentVariable("XDG_SESSION_TYPE");
+            return string.IsNullOrEmpty(session)
+                ? !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"))
+                : session.Equals("wayland", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>Avisa que o Wayland não é suportado e como trocar para uma sessão X11.</summary>
+    public static void NotifyWaylandUnsupported() => Notify(
+        "O LenoShot precisa de uma sessão X11",
+        "No Wayland as capturas e gravações sairiam pretas ou incompletas. Para usar o LenoShot, " +
+        "saia da sessão e, na tela de login, clique na engrenagem e escolha a opção com \"Xorg\" " +
+        "(por exemplo, \"Ubuntu no Xorg\").",
+        persistent: true);
+
     // ───────────── Notificações ─────────────
 
     /// <summary>
     /// Mostra uma notificação. Com <paramref name="revealPath"/>, clicar nela (ou no botão
     /// "Mostrar na pasta") abre o gerenciador de arquivos com o arquivo selecionado.
+    /// Com <paramref name="persistent"/>, fica na tela até o usuário fechar (avisos importantes).
     /// </summary>
-    public static void Notify(string title, string body, string? imagePath = null, string? revealPath = null)
+    public static void Notify(string title, string body, string? imagePath = null, string? revealPath = null,
+        bool persistent = false)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -36,7 +66,9 @@ public static class SystemIntegration
             return;
         }
 
-        var args = new List<string> { "--app-name=LenoShot", "--expire-time=3000" };
+        var args = new List<string> { "--app-name=LenoShot" };
+        // Urgência crítica: o GNOME só a tira da tela quando o usuário fecha
+        args.Add(persistent ? "--urgency=critical" : "--expire-time=3000");
         if (imagePath is not null)
             args.Add($"--icon={imagePath}"); // o GNOME mostra a miniatura da imagem salva
         if (revealPath is not null)

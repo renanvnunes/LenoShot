@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using LenoShot.Capture;
 using LenoShot.Overlay;
 using LenoShot.Scroll;
 using LenoShot.Services;
@@ -63,7 +64,30 @@ public sealed class RecordController
         _panel.DrawToggled += (_, _) => ToggleDrawing();
         _panel.ZoomToggled += (_, _) => ToggleZoom();
         _panel.Moved += (_, rect) => OnPanelMoved(rect);
-        _timer.Tick += (_, _) => UpdateTime();
+        _timer.Tick += (_, _) =>
+        {
+            UpdateTime();
+            KeepOnTop();
+        };
+    }
+
+    /// <summary>
+    /// O painel e a moldura são override-redirect: o gerenciador de janelas não os mantém no topo,
+    /// então clicar em outro app (comum com um monitor só, onde o painel fica sobre os apps) o
+    /// colocaria por cima do painel, que "sumiria". Durante a gravação, sobe-os de volta.
+    /// Não mexe enquanto o mouse está sobre o painel, para não cobrir dicas nem atrapalhar o arraste.
+    /// </summary>
+    private void KeepOnTop()
+    {
+        if (_recorder is null || _closed || _panel.IsPointerOver)
+            return;
+        var windows = new List<IntPtr>(_frame.Count + 1);
+        foreach (var w in _frame)
+            if (w.IsVisible && w.NativeHandle is { } h)
+                windows.Add(h);
+        if (_panel.IsVisible && _panel.NativeHandle is { } p)
+            windows.Add(p); // por último: fica por cima de tudo
+        PlatformWindow.RaiseToTop(windows);
     }
 
     /// <summary>
@@ -269,7 +293,12 @@ public sealed class RecordController
 
         _panelBase = new PixelRect(x, y, baseW, baseH);
         _panelGrowsUp = y + tall > screen.Bounds.Bottom - gap;
-        _panelOverlapsArea = _panelBase.Intersects(_request.Area);
+        // Durante a gravação o painel arrastado está à vista: levá-lo para dentro da área é escolha
+        // do usuário e não deve fazê-lo sumir ao desligar o desenho. Só deixa de ser "escondido"
+        // (controlado pela bandeja) se for levado para fora da área.
+        var overlaps = _panelBase.Intersects(_request.Area);
+        if (_recorder is null || !overlaps)
+            _panelOverlapsArea = overlaps;
 
         if (drawing)
             _panel.PlaceAt(DrawingPanelRect(), _panelScale);

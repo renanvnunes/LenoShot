@@ -59,6 +59,11 @@ public partial class App : Application
             _ipc = SingleInstance.StartServer(cmd => Dispatcher.UIThread.Post(() => HandleCommand(cmd)));
             SystemIntegration.RegisterShortcuts(cmd => Dispatcher.UIThread.Post(() => HandleCommand(cmd)));
 
+            // Wayland: avisa já ao abrir (no início automático do login, antes da primeira captura).
+            // Se o app foi aberto por um comando de captura, o aviso sai lá, uma vez só.
+            if (SystemIntegration.IsUnsupportedWaylandSession && StartupCommand == "daemon")
+                SystemIntegration.NotifyWaylandUnsupported();
+
             if (StartupCommand != "daemon")
                 Dispatcher.UIThread.Post(() => HandleCommand(StartupCommand));
         }
@@ -116,6 +121,13 @@ public partial class App : Application
     {
         if (_session is not null || _countdown is not null || _scroll is not null || _record is not null)
             return; // já existe uma captura em andamento
+
+        // Wayland: em vez de abrir a captura (que mostraria a tela preta ou incompleta), repete o aviso
+        if (SystemIntegration.IsUnsupportedWaylandSession)
+        {
+            SystemIntegration.NotifyWaylandUnsupported();
+            return;
+        }
 
         if (delaySeconds > 0)
         {
@@ -196,6 +208,11 @@ public partial class App : Application
     {
         if (_session is not null || _record is not null)
             return;
+        if (SystemIntegration.IsUnsupportedWaylandSession)
+        {
+            SystemIntegration.NotifyWaylandUnsupported();
+            return;
+        }
 
         var probe = new Window();
         var screen = probe.Screens.ScreenFromPoint(area.Center) ?? probe.Screens.Primary;
