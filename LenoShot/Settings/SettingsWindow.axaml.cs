@@ -16,13 +16,15 @@ public partial class SettingsWindow : ChromeWindow
 
     private static readonly (string Keys, string Action)[] CaptureKeys =
     [
-        ("P", "Caneta"), ("A", "Seta"),
-        ("R", "Retângulo"), ("C", "Círculo"),
-        ("N", "Marcador numerado"), ("M", "Marca-texto"),
-        ("T", "Texto"), ("B", "Pixelizar"),
-        ("Shift", "Quadrado / círculo perfeito"), ("Ctrl + Z", "Desfazer"),
+        ("L", "Linha"), ("P", "Caneta"),
+        ("A", "Seta"), ("R", "Retângulo"),
+        ("C", "Círculo"), ("N", "Marcador numerado"),
+        ("M", "Marca-texto"), ("T", "Texto"),
+        ("B", "Pixelizar"), ("Ctrl + Z", "Desfazer"),
+        ("Delete", "Apagar todos os desenhos"),
+        ("Shift", "Quadrado / círculo perfeito / ângulo de 45°"),
         ("Enter", "Copiar"), ("Ctrl + S", "Salvar"),
-        ("L", "Captura com rolagem"), ("V", "Gravar vídeo da área"),
+        ("O", "Captura com rolagem"), ("V", "Gravar vídeo da área"),
         ("1 – 6", "Escolher a cor"), ("Esc", "Cancelar"),
     ];
 

@@ -9,6 +9,7 @@ namespace LenoShot.Overlay;
 public enum Tool
 {
     None,
+    Line,
     Pen,
     Arrow,
     Rectangle,
@@ -86,6 +87,23 @@ public class PenAnnotation(Color color, double size) : Annotation(color, size)
 public sealed class MarkerAnnotation(Color color, double size) : PenAnnotation(color, size)
 {
     protected override Pen GetPen() => CreatePen(Size * 4 + 8, alpha: 100, cap: PenLineCap.Square);
+}
+
+/// <summary>Linha reta do ponto inicial até o mouse, em qualquer ângulo.</summary>
+public sealed class LineAnnotation(Color color, double size) : Annotation(color, size)
+{
+    private Point _from;
+    private Point _to;
+
+    public override bool IsEmpty => Math.Sqrt(Math.Pow(_to.X - _from.X, 2) + Math.Pow(_to.Y - _from.Y, 2)) < 6;
+
+    public override void Drag(Point start, Point current)
+    {
+        _from = start;
+        _to = current;
+    }
+
+    public override void Render(DrawingContext context) => context.DrawLine(CreatePen(Size), _from, _to);
 }
 
 public sealed class ArrowAnnotation(Color color, double size) : Annotation(color, size)

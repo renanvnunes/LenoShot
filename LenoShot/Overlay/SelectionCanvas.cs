@@ -20,6 +20,9 @@ public sealed class SelectionCanvas : Control
     private static readonly Typeface LabelFont = new("Inter", FontStyle.Normal, FontWeight.Light);
 
     private readonly List<Annotation> _annotations = [];
+
+    /// <summary>Anotações apagadas por "apagar tudo", para o desfazer poder trazê-las de volta.</summary>
+    private readonly Stack<List<Annotation>> _cleared = new();
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
 
     [Flags]
@@ -76,7 +79,7 @@ public sealed class SelectionCanvas : Control
     public double CurrentSize { get; set; } = 4;
 
     public bool IsEditingText => _editingText is not null;
-    public bool CanUndo => _annotations.Count > 0;
+    public bool CanUndo => _annotations.Count > 0 || _cleared.Count > 0;
 
     public event EventHandler? SelectionStarted;
     public event EventHandler? SelectionCompleted;
@@ -163,8 +166,13 @@ public sealed class SelectionCanvas : Control
         }
         else if (_drawing is not null)
         {
-            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && _drawing is RectangleAnnotation or EllipseAnnotation)
-                pos = Square(_anchor, pos);
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            {
+                if (_drawing is RectangleAnnotation or EllipseAnnotation)
+                    pos = Square(_anchor, pos);
+                else if (_drawing is LineAnnotation or ArrowAnnotation)
+                    pos = SnapAngle(_anchor, pos);
+            }
             _drawing.Drag(_anchor, pos);
             InvalidateVisual();
         }
@@ -293,8 +301,19 @@ public sealed class SelectionCanvas : Control
         return new Point(anchor.X + Math.CopySign(side, dx), anchor.Y + Math.CopySign(side, dy));
     }
 
+    /// <summary>Trava a direção do arraste em múltiplos de 45° (linha e seta com Shift).</summary>
+    private static Point SnapAngle(Point anchor, Point current)
+    {
+        var dx = current.X - anchor.X;
+        var dy = current.Y - anchor.Y;
+        var length = Math.Sqrt(dx * dx + dy * dy);
+        var angle = Math.Round(Math.Atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+        return new Point(anchor.X + Math.Cos(angle) * length, anchor.Y + Math.Sin(angle) * length);
+    }
+
     private Annotation CreateAnnotation(Tool tool) => tool switch
     {
+        Tool.Line => new LineAnnotation(CurrentColor, CurrentSize),
         Tool.Ellipse => new EllipseAnnotation(CurrentColor, CurrentSize),
         Tool.Pen => new PenAnnotation(CurrentColor, CurrentSize),
         Tool.Marker => new MarkerAnnotation(CurrentColor, CurrentSize),
@@ -348,6 +367,7 @@ public sealed class SelectionCanvas : Control
     {
         SelectionRect = null;
         _annotations.Clear();
+        _cleared.Clear();
         _drawing = null;
         _editingText = null;
         _selecting = false;
@@ -355,12 +375,13 @@ public sealed class SelectionCanvas : Control
         InvalidateVisual();
     }
 
-    /// <summary>Apaga todas as anotações (mantém a seleção).</summary>
+    /// <summary>Apaga todas as anotações (mantém a seleção). O desfazer traz todas de volta.</summary>
     public void ClearAnnotations()
     {
         CommitText();
         if (_annotations.Count == 0)
             return;
+        _cleared.Push([.. _annotations]);
         _annotations.Clear();
         AnnotationsChanged?.Invoke(this, EventArgs.Empty);
         InvalidateVisual();
@@ -368,9 +389,12 @@ public sealed class SelectionCanvas : Control
 
     public void Undo()
     {
-        if (_annotations.Count == 0)
+        if (_annotations.Count > 0)
+            _annotations.RemoveAt(_annotations.Count - 1);
+        else if (_cleared.TryPop(out var cleared))
+            _annotations.AddRange(cleared);
+        else
             return;
-        _annotations.RemoveAt(_annotations.Count - 1);
         AnnotationsChanged?.Invoke(this, EventArgs.Empty);
         InvalidateVisual();
     }

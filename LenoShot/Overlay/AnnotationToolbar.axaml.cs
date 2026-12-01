@@ -38,6 +38,7 @@ public partial class AnnotationToolbar : UserControl
 
         _toolButtons = new()
         {
+            [Tool.Line] = LineButton,
             [Tool.Pen] = PenButton,
             [Tool.Arrow] = ArrowButton,
             [Tool.Rectangle] = RectangleButton,
@@ -198,11 +199,12 @@ public partial class AnnotationToolbar : UserControl
             case Key.C when ctrl: CopyRequested?.Invoke(this, EventArgs.Empty); return true;
             case Key.S when ctrl: SaveRequested?.Invoke(this, EventArgs.Empty); return true;
             case Key.Z when ctrl: _canvas.Undo(); return true;
-            case Key.L when !ctrl && ShowScrollButton: ScrollCaptureRequested?.Invoke(this, EventArgs.Empty); return true;
+            case Key.O when !ctrl && ShowScrollButton: ScrollCaptureRequested?.Invoke(this, EventArgs.Empty); return true;
             case >= Key.D1 and <= Key.D6 when !ctrl: SelectColor(Palette[e.Key - Key.D1]); return true;
-            case Key.Delete when _liveMode: _canvas.ClearAnnotations(); return true;
+            case Key.Delete: _canvas.ClearAnnotations(); return true;
             case Key.V when !ctrl && ShowScrollButton: RecordRequested?.Invoke(this, EventArgs.Empty); return true;
             case Key.P when !ctrl: SelectTool(Tool.Pen); return true;
+            case Key.L when !ctrl: SelectTool(Tool.Line); return true;
             case Key.A when !ctrl: SelectTool(Tool.Arrow); return true;
             case Key.R when !ctrl: SelectTool(Tool.Rectangle); return true;
             case Key.C when !ctrl: SelectTool(Tool.Ellipse); return true;
