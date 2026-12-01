@@ -75,6 +75,9 @@ public class FloatingWindow : Window
             PlatformWindow.FocusInput(handle.Handle);
     }
 
+    /// <summary>Identificador nativo da janela (X11 ou HWND), ou null se ainda não existe.</summary>
+    public IntPtr? NativeHandle => TryGetPlatformHandle()?.Handle;
+
     /// <summary>Posição e tamanho atuais em pixels (o que foi pedido com PlaceAt/MoveTo).</summary>
     public PixelRect CurrentRect => _target;
 

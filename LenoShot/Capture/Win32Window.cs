@@ -32,6 +32,13 @@ internal static partial class Win32Window
         SetForegroundWindow(window);
     }
 
+    /// <summary>Reafirma as janelas como "sempre por cima", sem ativá-las (a última fica por cima).</summary>
+    public static void RaiseToTop(IReadOnlyList<nint> windows)
+    {
+        foreach (var window in windows)
+            SetWindowPos(window, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpNoOwnerZOrder);
+    }
+
     /// <summary>
     /// Gancho do WndProc (Win32Properties.AddWndProcHookCallback) que tira o tamanho mínimo da janela.
     /// O tratamento padrão de WM_WINDOWPOSCHANGING (DefWindowProc) não deixa uma janela de topo do

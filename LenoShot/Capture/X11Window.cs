@@ -128,6 +128,24 @@ internal static partial class X11Window
         }
     }
 
+    /// <summary>Sobe as janelas para o topo da pilha (a última fica por cima de todas).</summary>
+    public static void RaiseToTop(IReadOnlyList<IntPtr> windows)
+    {
+        var display = XOpenDisplay(IntPtr.Zero);
+        if (display == IntPtr.Zero)
+            return;
+        try
+        {
+            foreach (var window in windows)
+                XRaiseWindow(display, window);
+            XFlush(display);
+        }
+        finally
+        {
+            XCloseDisplay(display);
+        }
+    }
+
     [StructLayout(LayoutKind.Explicit, Size = 112)]
     private struct XSetWindowAttributes
     {
@@ -250,6 +268,9 @@ internal static partial class X11Window
 
     [LibraryImport(LibX11)]
     private static partial int XChangeWindowAttributes(IntPtr display, IntPtr window, ulong valueMask, ref XSetWindowAttributes attributes);
+
+    [LibraryImport(LibX11)]
+    private static partial int XRaiseWindow(IntPtr display, IntPtr window);
 
     [LibraryImport(LibX11)]
     private static partial int XSetInputFocus(IntPtr display, IntPtr window, int revertTo, ulong time);
