@@ -37,6 +37,9 @@ public partial class RecordPanel : FloatingWindow
 
     /// <summary>Algum menu (câmera ou microfone) está aberto: o painel não deve sumir nem ser tocado.</summary>
     public bool IsMenuOpen { get; private set; }
+
+    /// <summary>O painel está sendo arrastado agora.</summary>
+    public bool IsDragging => _dragging;
     public string? MicDevice { get; private set; }
     public int MicVolume { get; private set; } = 100;
     private bool _populating;
@@ -75,6 +78,13 @@ public partial class RecordPanel : FloatingWindow
     {
         InitializeComponent();
         UseOverrideRedirect(); // o GNOME não pode empurrar o painel para dentro da área gravada
+
+        // Os menus (câmera/microfone) fecham junto com o painel
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && !IsVisible)
+                CloseMenus();
+        };
 
         StartButton.Click += (_, _) => StartRequested?.Invoke(this, EventArgs.Empty);
         CancelButton.Click += (_, _) => CancelRequested?.Invoke(this, EventArgs.Empty);
@@ -145,10 +155,12 @@ public partial class RecordPanel : FloatingWindow
             SetAudio(!MicEnabled, SystemAudioEnabled);
             MicChanged?.Invoke(this, EventArgs.Empty);
         };
-        CameraMenuButton.Flyout!.Opened += (_, _) => { IsMenuOpen = true; CameraMenuOpening?.Invoke(this, EventArgs.Empty); };
+        CameraMenuButton.Flyout!.Opened += (_, _) => { MicMenuButton.Flyout?.Hide(); IsMenuOpen = true; CameraMenuOpening?.Invoke(this, EventArgs.Empty); };
         CameraMenuButton.Flyout!.Closed += (_, _) => IsMenuOpen = false;
-        MicMenuButton.Flyout!.Opened += (_, _) => { IsMenuOpen = true; MicMenuOpening?.Invoke(this, EventArgs.Empty); };
+        MicMenuButton.Flyout!.Opened += (_, _) => { CameraMenuButton.Flyout?.Hide(); IsMenuOpen = true; MicMenuOpening?.Invoke(this, EventArgs.Empty); };
         MicMenuButton.Flyout!.Closed += (_, _) => IsMenuOpen = false;
+        CameraMenuClose.Click += (_, _) => CameraMenuButton.Flyout?.Hide();
+        MicMenuClose.Click += (_, _) => MicMenuButton.Flyout?.Hide();
         ShapeRectButton.Click += (_, _) => { SetCameraShape(false); CameraShapeChanged?.Invoke(this, false); };
         ShapeCircleButton.Click += (_, _) => { SetCameraShape(true); CameraShapeChanged?.Invoke(this, true); };
         CameraCombo.SelectionChanged += (_, _) =>
@@ -248,8 +260,17 @@ public partial class RecordPanel : FloatingWindow
     }
 
     /// <summary>Troca para os controles de gravação em andamento.</summary>
+    /// <summary>Fecha os menus de câmera e microfone (e não deixa o painel achar que ainda há menu aberto).</summary>
+    public void CloseMenus()
+    {
+        CameraMenuButton.Flyout?.Hide();
+        MicMenuButton.Flyout?.Hide();
+        IsMenuOpen = false;
+    }
+
     public void SetRecording()
     {
+        CloseMenus();
         SystemButton.IsVisible = QualityCombo.IsVisible = FormatCombo.IsVisible = CancelButton.IsVisible = StartButton.IsVisible = false;
         ZoomButton.IsVisible = DrawButton.IsVisible = PauseButton.IsVisible = DiscardButton.IsVisible = StopButton.IsVisible = true;
         Pulse.Fill = Red;

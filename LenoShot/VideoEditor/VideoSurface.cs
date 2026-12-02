@@ -28,6 +28,9 @@ public sealed class VideoSurface : Control
     public int VideoWidth { get; set; } = 1;
     public int VideoHeight { get; set; } = 1;
     public double Time { get; set; }
+
+    /// <summary>Em reprodução o fade aparece; parado, os elementos são mostrados inteiros para poder editá-los.</summary>
+    public bool Playing { get; set; }
     public IReadOnlyList<VideoAnnotation> Annotations { get; set; } = [];
     public VideoAnnotation? Selected { get; set; }
 
@@ -92,7 +95,7 @@ public sealed class VideoSurface : Control
                 if (!a.VisibleAt(Time) && a != _creating)
                     continue;
                 // Fade-in/out nas pontas (o elemento em criação aparece inteiro)
-                using (context.PushOpacity(a == _creating ? 1 : a.FadeAt(Time)))
+                using (context.PushOpacity(a == _creating || !Playing ? 1 : a.FadeAt(Time)))
                 {
                     if (a.IsEffect)
                         DrawEffect(context, a);

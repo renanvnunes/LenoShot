@@ -25,6 +25,9 @@ public sealed class PanelHandle : FloatingWindow
     /// <summary>Clique simples (sem arrastar).</summary>
     public event EventHandler? Clicked;
 
+    /// <summary>Foi arrastada para um novo lugar (depois de soltar).</summary>
+    public event EventHandler<PixelRect>? Moved;
+
     public PanelHandle(PixelRect monitor, double scaling)
     {
         _monitor = monitor;
@@ -74,9 +77,12 @@ public sealed class PanelHandle : FloatingWindow
             if (!_moved && Math.Abs(delta.X) + Math.Abs(delta.Y) < 5)
                 return;
             _moved = true;
+            // Limita ao monitor onde o ponteiro está agora: a bolinha pode passar de um monitor para outro
+            var pointer = PointerInput.GetPointer();
+            var m = Screens.ScreenFromPoint(pointer)?.Bounds ?? _monitor;
             MoveTo(new PixelPoint(
-                Math.Clamp(_windowStart.X + delta.X, _monitor.X, _monitor.Right - SizePx),
-                Math.Clamp(_windowStart.Y + delta.Y, _monitor.Y, _monitor.Bottom - SizePx)));
+                Math.Clamp(_windowStart.X + delta.X, m.X, m.Right - SizePx),
+                Math.Clamp(_windowStart.Y + delta.Y, m.Y, m.Bottom - SizePx)));
         });
         AddHandler(PointerReleasedEvent, (_, e) =>
         {
@@ -86,6 +92,8 @@ public sealed class PanelHandle : FloatingWindow
             e.Pointer.Capture(null);
             if (!_moved)
                 Clicked?.Invoke(this, EventArgs.Empty);
+            else
+                Moved?.Invoke(this, CurrentRect);
         });
     }
 

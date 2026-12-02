@@ -25,7 +25,10 @@
             <Button.Flyout>
               <Flyout Placement="TopEdgeAlignedRight">
                 <StackPanel Spacing="10" MinWidth="260">
-                  <TextBlock Text="Câmera" FontSize="11" Foreground="#8E8E93" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Câmera" FontSize="11" Foreground="#8E8E93" VerticalAlignment="Center" />
+                    <Button x:Name="CameraMenuClose" Grid.Column="1" Classes="tool" Width="24" Height="24" CornerRadius="8" Content="✕" FontSize="11" ToolTip.Tip="Fechar" />
+                  </Grid>
                   <ComboBox x:Name="CameraCombo" HorizontalAlignment="Stretch" />
                   <TextBlock Text="Formato" FontSize="11" Foreground="#8E8E93" />
                   <StackPanel Orientation="Horizontal" Spacing="6">
@@ -53,7 +56,10 @@
             <Button.Flyout>
               <Flyout Placement="TopEdgeAlignedRight">
                 <StackPanel Spacing="10" MinWidth="280">
-                  <TextBlock Text="Microfone" FontSize="11" Foreground="#8E8E93" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Microfone" FontSize="11" Foreground="#8E8E93" VerticalAlignment="Center" />
+                    <Button x:Name="MicMenuClose" Grid.Column="1" Classes="tool" Width="24" Height="24" CornerRadius="8" Content="✕" FontSize="11" ToolTip.Tip="Fechar" />
+                  </Grid>
                   <ComboBox x:Name="MicCombo" HorizontalAlignment="Stretch" />
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="Volume" FontSize="11" Foreground="#8E8E93" />

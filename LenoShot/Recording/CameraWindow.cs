@@ -28,7 +28,6 @@ public sealed class CameraWindow : FloatingWindow
     private readonly double _scaling;
     private Process? _process;
     private CancellationTokenSource? _cts;
-    private byte[]? _latest;
     private bool _posted;
 
     private bool _dragging;
@@ -244,21 +243,32 @@ public sealed class CameraWindow : FloatingWindow
         return count;
     }
 
-    /// <summary>Guarda só o quadro mais recente; se a interface está atrasada, os intermediários são descartados.</summary>
+    /// <summary>Decodifica fora da interface; se ela ainda não mostrou o quadro anterior, este é descartado.</summary>
     private void Show(byte[] jpeg)
     {
-        _latest = jpeg;
         if (_posted)
             return;
+        Bitmap bitmap;
+        try
+        {
+            using var ms = new MemoryStream(jpeg);
+            bitmap = new Bitmap(ms);
+        }
+        catch (Exception)
+        {
+            return; // quadro corrompido
+        }
         _posted = true;
         Dispatcher.UIThread.Post(() =>
         {
             _posted = false;
-            if (_latest is not { } data || !IsVisible)
+            if (!IsVisible)
+            {
+                bitmap.Dispose();
                 return;
-            using var ms = new MemoryStream(data);
+            }
             var old = _image.Source as Bitmap;
-            _image.Source = new Bitmap(ms);
+            _image.Source = bitmap;
             old?.Dispose();
         });
     }

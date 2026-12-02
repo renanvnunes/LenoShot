@@ -12,20 +12,19 @@ internal static partial class X11Input
     private const uint WheelUp = 4;
     private const uint WheelDown = 5;
 
+    // Uma conexão só, reaproveitada (abrir/fechar a cada chamada era caro). Só é usada aqui, sob lock.
+    private static readonly object Gate = new();
+    private static IntPtr _display;
+
     public static PixelPoint GetPointer()
     {
-        var display = XOpenDisplay(IntPtr.Zero);
-        if (display == IntPtr.Zero)
-            return default;
-        try
+        var point = default(PixelPoint);
+        WithDisplay(d =>
         {
-            XQueryPointer(display, XDefaultRootWindow(display), out _, out _, out var x, out var y, out _, out _, out _);
-            return new PixelPoint(x, y);
-        }
-        finally
-        {
-            XCloseDisplay(display);
-        }
+            XQueryPointer(d, XDefaultRootWindow(d), out _, out _, out var x, out var y, out _, out _, out _);
+            point = new PixelPoint(x, y);
+        });
+        return point;
     }
 
     public static void MovePointer(PixelPoint point) => WithDisplay(d =>
@@ -44,22 +43,18 @@ internal static partial class X11Input
 
     private static void WithDisplay(Action<IntPtr> action)
     {
-        var display = XOpenDisplay(IntPtr.Zero);
-        if (display == IntPtr.Zero)
-            return;
-        try
+        lock (Gate)
         {
-            action(display);
-            XFlush(display);
-        }
-        finally
-        {
-            XCloseDisplay(display);
+            if (_display == IntPtr.Zero)
+                _display = XOpenDisplay(IntPtr.Zero);
+            if (_display == IntPtr.Zero)
+                return;
+            action(_display);
+            XFlush(_display);
         }
     }
 
     [LibraryImport(LibX11)] private static partial IntPtr XOpenDisplay(IntPtr name);
-    [LibraryImport(LibX11)] private static partial int XCloseDisplay(IntPtr display);
     [LibraryImport(LibX11)] private static partial IntPtr XDefaultRootWindow(IntPtr display);
     [LibraryImport(LibX11)] private static partial int XFlush(IntPtr display);
 

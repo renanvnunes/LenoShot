@@ -183,6 +183,11 @@ public partial class VideoEditorWindow : ChromeWindow
         RedoButton.Click += (_, _) => Redo();
         DeleteButton.Click += (_, _) => DeleteSelected();
         ExportButton.Click += async (_, _) => await ExportAsync();
+        OpenFolderButton.Click += (_, _) =>
+        {
+            if (_savedPath is { } saved)
+                OpenFolder(saved);
+        };
         CancelButton.Click += (_, _) => _export?.Cancel();
 
         // Formato inicial: o mesmo do vídeo gravado
@@ -662,6 +667,7 @@ public partial class VideoEditorWindow : ChromeWindow
         // Começa do início do corte se o ponto atual está fora dele
         var from = _position < _trimStart || _position >= _trimEnd - 0.05 ? _trimStart : _position;
         _play = new CancellationTokenSource();
+        Surface.Playing = true;
         PlayIcon.Data = Geometry.Parse("M8 5 V19 M16 5 V19");
         _ = PlayLoopAsync(from, _play);
     }
@@ -672,6 +678,8 @@ public partial class VideoEditorWindow : ChromeWindow
             return;
         _play.Cancel();
         _play = null;
+        Surface.Playing = false;
+        Surface.InvalidateVisual();
         PlayIcon.Data = Geometry.Parse("M7 4 L19 12 L7 20 Z");
     }
 
@@ -724,6 +732,8 @@ public partial class VideoEditorWindow : ChromeWindow
             if (ReferenceEquals(_play, cts))
             {
                 _play = null;
+                Surface.Playing = false;
+                Surface.InvalidateVisual();
                 PlayIcon.Data = Geometry.Parse("M7 4 L19 12 L7 20 Z");
                 if (_position >= _trimEnd - 0.1)
                     SeekTo(_trimEnd - 0.05);
@@ -907,6 +917,8 @@ public partial class VideoEditorWindow : ChromeWindow
         if (error is null && File.Exists(output))
         {
             StatusText.Text = $"Salvo: {output}";
+            _savedPath = output;
+            OpenFolderButton.IsVisible = true;
             SystemIntegration.Notify("Vídeo editado salvo", output, revealPath: output);
             return output;
         }
@@ -922,6 +934,20 @@ public partial class VideoEditorWindow : ChromeWindow
         string.IsNullOrWhiteSpace(text) ? "erro desconhecido" : text.Length > 200 ? text[^200..] : text;
 
     /// <summary>Durante a exportação só o painel de exportação fica à vista, com o andamento e o cancelar.</summary>
+    private string? _savedPath;
+
+    private static void OpenFolder(string path)
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\""));
+            else
+                _ = SystemIntegration.RevealInFolderAsync(path);
+        }
+        catch { /* sem gerenciador de arquivos */ }
+    }
+
     private void SetExporting(bool on)
     {
         ToolsBorder.IsVisible = !on;
@@ -931,6 +957,8 @@ public partial class VideoEditorWindow : ChromeWindow
         ExportOptions.IsVisible = !on;
         ExportButton.IsVisible = !on;
         CancelButton.IsVisible = on;
+        if (on)
+            OpenFolderButton.IsVisible = false;
         Progress.IsVisible = on;
         Progress.Height = on ? 8 : 4;
         StatusText.FontSize = on ? 15 : 12;

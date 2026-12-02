@@ -159,12 +159,36 @@ public sealed class RecordController
         SetPanelOpen(!_panel.IsVisible);
     }
 
+    /// <summary>O painel abre onde a bolinha está (ela pode ter sido movida, até para outro monitor).</summary>
+    private void AnchorPanelToHandle()
+    {
+        if (_handle is null || !_handle.IsVisible)
+            return;
+        var h = _handle.CurrentRect;
+        var screen = _panel.Screens.ScreenFromPoint(h.Center) ?? _panel.Screens.Primary;
+        if (screen is null)
+            return;
+        var m = screen.Bounds;
+        _panelMonitor = m;
+        _panelScale = screen.Scaling;
+        var gap = (int)(10 * _panelScale);
+        var w = (int)(PanelWidth * _panelScale);
+        var ph = (int)(52 * _panelScale);
+        var x = Math.Clamp(h.X + h.Width / 2 - w / 2, m.X + gap, Math.Max(m.X + gap, m.Right - w - gap));
+        var up = h.Y - gap - ph >= m.Y + gap;
+        var y = up ? h.Y - gap - ph : h.Bottom + gap;
+        _panelBase = new PixelRect(x, y, w, ph);
+        _panelGrowsUp = up;
+        _panel.SetMenusBelow(_panelBase.Y >= _request.Area.Bottom);
+    }
+
     /// <summary>Painel sobre a área: ou o painel aberto, ou a bolinha — nunca os dois.</summary>
     private void SetPanelOpen(bool open)
     {
         _revealed = open;
         if (open)
         {
+            AnchorPanelToHandle();
             _handle?.Hide();
             _panel.PlaceAt(_panelBase, _panelScale);
             _panel.Show();
@@ -210,12 +234,15 @@ public sealed class RecordController
     /// </summary>
     private void KeepPanelOutOfVideo()
     {
-        if (_recorder is null || _closed || IsDrawing || _revealed || _panel.IsMenuOpen || !_panel.IsVisible)
+        if (_recorder is null || _closed || IsDrawing || _revealed || _panel.IsDragging || _panel.IsMenuOpen || !_panel.IsVisible)
             return;
         if (_panel.ActualRect() is { } rect && rect.Intersects(_request.Area))
         {
             _panelOverlapsArea = true;
             _panel.Hide();
+            // Painel arrastado para dentro da área: a bolinha assume, perto de onde ele estava
+            ShowHandle();
+            _handle?.PlaceNear(new PixelPoint(rect.X + rect.Width / 2 - (int)(16 * _panelScale), rect.Y));
         }
     }
 
