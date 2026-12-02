@@ -1,0 +1,154 @@
+<c:ChromeWindow xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:c="using:LenoShot.Controls"
+                xmlns:ov="using:LenoShot.Overlay"
+                xmlns:ve="using:LenoShot.VideoEditor"
+                x:Class="LenoShot.VideoEditor.VideoEditorWindow"
+                Title="Editar vídeo"
+                Width="1100" Height="780" MinWidth="980" MinHeight="620"
+                WindowStartupLocation="CenterScreen">
+  <c:ChromeWindow.TitleBarContent>
+    <Border Background="#1D1D20" CornerRadius="6" Padding="8,3">
+      <TextBlock x:Name="InfoText" FontSize="11.5" Foreground="#A1A1A6" />
+    </Border>
+  </c:ChromeWindow.TitleBarContent>
+
+  <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto" Margin="12,0,12,12">
+    <!-- Ferramentas -->
+    <Border Classes="toolbar" x:Name="ToolsBorder" HorizontalAlignment="Center" Margin="0,0,0,10">
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <Button Classes="tool" x:Name="SelectButton" ToolTip.Tip="Selecionar e mover  (V)">
+          <ov:LineIcon Data="M6 3 L19 11 L12.5 12.5 L9.5 19 Z" />
+        </Button>
+        <Button Classes="tool" x:Name="PenButton" ToolTip.Tip="Caneta  (P)">
+          <ov:LineIcon Data="M4 20 L8 19 L19 8 L16 5 L5 16 Z M14 7 L17 10" />
+        </Button>
+        <Button Classes="tool" x:Name="RectButton" ToolTip.Tip="Retângulo  (R)">
+          <ov:LineIcon Data="M4 6 H20 V18 H4 Z" />
+        </Button>
+        <Button Classes="tool" x:Name="ArrowButton" ToolTip.Tip="Seta  (A)">
+          <ov:LineIcon Data="M5 19 L19 5 M10 5 H19 V14" />
+        </Button>
+        <Button Classes="tool" x:Name="TextButton" ToolTip.Tip="Texto  (T)">
+          <ov:LineIcon Data="M5 7 V4 H19 V7 M12 4 V20 M9 20 H15" />
+        </Button>
+        <Button Classes="tool" x:Name="BlurButton" ToolTip.Tip="Desfocar uma região  (B)">
+          <ov:LineIcon Data="M12 3 C12 3 5 11 5 15 A7 7 0 0 0 19 15 C19 11 12 3 12 3 Z" />
+        </Button>
+        <Button Classes="tool" x:Name="PixelateButton" ToolTip.Tip="Pixelar uma região — esconde melhor dados sensíveis  (M)">
+          <ov:LineIcon Data="M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z" />
+        </Button>
+
+        <Rectangle Classes="divider" />
+        <StackPanel Orientation="Horizontal" x:Name="Swatches" />
+        <Rectangle Classes="divider" />
+
+        <Slider x:Name="ThicknessSlider" Width="80" Minimum="2" Maximum="16" Value="5"
+                VerticalAlignment="Center" ToolTip.Tip="Espessura (e tamanho do texto)" />
+        <Rectangle Classes="divider" />
+        <TextBlock Text="Duração padrão (s)" VerticalAlignment="Center" Margin="4,0" FontSize="12" Foreground="#A1A1A6" />
+        <NumericUpDown x:Name="DefaultDurationBox" Width="130" MinWidth="130" Minimum="0.5" Maximum="3600" Increment="0.5"
+                       FormatString="0.0" Value="3" VerticalAlignment="Center" FontSize="12"
+                       ToolTip.Tip="Duração das novas anotações (depois dá para ajustar)" />
+        <Rectangle Classes="divider" />
+
+        <Button Classes="tool" x:Name="UndoButton" ToolTip.Tip="Desfazer  (Ctrl+Z)" IsEnabled="False">
+          <ov:LineIcon Data="M9 14 L4 9 L9 4 M4 9 H15 A5 5 0 0 1 15 19 H11" />
+        </Button>
+        <Button Classes="tool" x:Name="RedoButton" ToolTip.Tip="Refazer  (Ctrl+Y)" IsEnabled="False">
+          <ov:LineIcon Data="M15 14 L20 9 L15 4 M20 9 H9 A5 5 0 0 0 9 19 H13" />
+        </Button>
+        <Button Classes="tool" x:Name="DeleteButton" ToolTip.Tip="Excluir anotação selecionada  (Delete)" IsEnabled="False">
+          <ov:LineIcon Data="M5 7 H19 M9 7 V4 H15 V7 M7 7 L8 20 H16 L17 7" />
+        </Button>
+      </StackPanel>
+    </Border>
+
+    <!-- Vídeo -->
+    <Border Grid.Row="1" x:Name="VideoBorder" CornerRadius="8" ClipToBounds="True" Background="#141416">
+      <ve:VideoSurface x:Name="Surface" />
+    </Border>
+
+    <!-- Reprodução e linha do tempo -->
+    <Grid Grid.Row="2" x:Name="TransportGrid" ColumnDefinitions="Auto,Auto,Auto,*" Margin="0,10,0,0">
+      <Button Classes="tool" x:Name="PlayButton" VerticalAlignment="Top" ToolTip.Tip="Reproduzir / pausar  (Espaço)">
+        <ov:LineIcon x:Name="PlayIcon" Data="M7 4 L19 12 L7 20 Z" />
+      </Button>
+      <Button Grid.Column="1" Classes="tool" x:Name="RangeButton" VerticalAlignment="Top"
+              ToolTip.Tip="Selecionar trecho: ligue, arraste na linha do tempo para marcar uma parte e use o painel que aparece para mudar a velocidade ou removê-la  (X remove)">
+        <ov:LineIcon Data="M8 4 H5 V20 H8 M16 4 H19 V20 H16 M10 12 H14" />
+      </Button>
+      <TextBlock Grid.Column="2" x:Name="TimeText" Margin="8,0,12,0" VerticalAlignment="Top" Padding="0,8,0,0"
+                 FontSize="12.5" Foreground="#C7C7CC" MinWidth="120" />
+      <ve:TrimBar Grid.Column="3" x:Name="Timeline" />
+    </Grid>
+
+    <!-- Trecho selecionado: velocidade e remoção -->
+    <Border Grid.Row="3" x:Name="RangeBorder" Classes="toolbar" IsVisible="False" HorizontalAlignment="Center" Margin="0,8,0,0">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <TextBlock x:Name="RangeText" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="12.5" Foreground="#FFD60A" />
+        <Rectangle Classes="divider" />
+        <TextBlock Text="Velocidade" VerticalAlignment="Center" FontSize="12.5" Foreground="#C7C7CC" />
+        <ComboBox Classes="pill" x:Name="RangeSpeedCombo" SelectedIndex="2">
+          <ComboBoxItem Content="0,5×" />
+          <ComboBoxItem Content="0,75×" />
+          <ComboBoxItem Content="1× (normal)" />
+          <ComboBoxItem Content="1,5×" />
+          <ComboBoxItem Content="2×" />
+          <ComboBoxItem Content="4×" />
+        </ComboBox>
+        <Button Classes="pill" x:Name="RemoveRangeButton" Content="Remover trecho" ToolTip.Tip="Tira o trecho do vídeo exportado" />
+        <Button Classes="pill" x:Name="RestoreRangeButton" Content="Restaurar" ToolTip.Tip="Volta o trecho ao normal (devolve se foi removido, velocidade 1×)" />
+        <Button Classes="pill" x:Name="ClearRangeButton" Content="Limpar seleção" />
+      </StackPanel>
+    </Border>
+
+    <!-- Corte e anotação selecionada -->
+    <Grid Grid.Row="4" x:Name="SelectionGrid" ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,0" MinHeight="36">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock x:Name="TrimText" VerticalAlignment="Center" FontSize="12" Foreground="#A1A1A6" />
+      </StackPanel>
+      <TextBlock Grid.Column="1" x:Name="SelectionText" HorizontalAlignment="Right" VerticalAlignment="Center"
+                 Margin="10,0,10,0" FontSize="12" Foreground="#A1A1A6" TextTrimming="CharacterEllipsis" />
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" x:Name="SelectionButtons" IsVisible="False">
+        <TextBox x:Name="TextEditBox" Width="220" Watermark="Texto" VerticalAlignment="Center" FontSize="12" IsVisible="False" />
+        <TextBlock Text="Duração (s)" VerticalAlignment="Center" FontSize="12" Foreground="#A1A1A6" />
+        <NumericUpDown x:Name="AnnDurationBox" Width="130" MinWidth="130" Minimum="0.1" Maximum="3600" Increment="0.5"
+                       FormatString="0.0" Value="3" VerticalAlignment="Center" FontSize="12"
+                       ToolTip.Tip="Quanto tempo a anotação fica na tela" />
+      </StackPanel>
+    </Grid>
+
+    <!-- Exportar -->
+    <Border Grid.Row="5" x:Name="ExportBorder" Classes="toolbar" Margin="0,8,0,0" HorizontalAlignment="Stretch">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="8" x:Name="ExportOptions">
+          <TextBlock Text="Salvar como" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="#C7C7CC" FontSize="13" />
+          <ComboBox Classes="pill" x:Name="FormatCombo" SelectedIndex="0">
+            <ComboBoxItem Content="MP4" />
+            <ComboBoxItem Content="WebM" />
+            <ComboBoxItem Content="GIF (sem áudio)" />
+          </ComboBox>
+          <ComboBox Classes="pill" x:Name="SizeCombo" SelectedIndex="0" ToolTip.Tip="Tamanho do vídeo">
+            <ComboBoxItem Content="Tamanho original" />
+            <ComboBoxItem Content="1080p" />
+            <ComboBoxItem Content="720p" />
+            <ComboBoxItem Content="480p" />
+          </ComboBox>
+          <ComboBox Classes="pill" x:Name="QualityCombo" SelectedIndex="0" ToolTip.Tip="Qualidade (alta = arquivo maior)">
+            <ComboBoxItem Content="Qualidade alta" />
+            <ComboBoxItem Content="Qualidade média" />
+            <ComboBoxItem Content="Qualidade baixa" />
+          </ComboBox>
+          <CheckBox x:Name="MuteCheck" Content="Sem áudio" VerticalAlignment="Center" FontSize="12" Foreground="#C7C7CC" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center" Spacing="3">
+          <TextBlock x:Name="StatusText" FontSize="12" Foreground="#A1A1A6" TextTrimming="CharacterEllipsis" />
+          <ProgressBar x:Name="Progress" Minimum="0" Maximum="1" Height="4" IsVisible="False" />
+        </StackPanel>
+        <Button Grid.Column="2" Classes="pill" x:Name="CancelButton" Content="Cancelar" IsVisible="False" Margin="0,0,6,0" />
+        <Button Grid.Column="3" Classes="pill primary" x:Name="ExportButton" Content="Exportar vídeo" />
+      </Grid>
+    </Border>
+  </Grid>
+</c:ChromeWindow>

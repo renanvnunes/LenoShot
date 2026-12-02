@@ -24,7 +24,7 @@
       <Setter Property="Margin" Value="12,0,0,6" />
     </Style>
     <Style Selector="Border.group">
-      <Setter Property="Background" Value="#2C2C2E" />
+      <Setter Property="Background" Value="#1D1D20" />
       <Setter Property="CornerRadius" Value="10" />
       <Setter Property="BorderBrush" Value="#14FFFFFF" />
       <Setter Property="BorderThickness" Value="1" />
@@ -53,13 +53,13 @@
       <Setter Property="CornerRadius" Value="7" />
       <Setter Property="Padding" Value="12,5" />
       <Setter Property="FontSize" Value="13" />
-      <Setter Property="Background" Value="#3A3A3C" />
+      <Setter Property="Background" Value="#26262A" />
       <Setter Property="Foreground" Value="#F5F5F7" />
       <Setter Property="MinWidth" Value="90" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.pill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#48484A" />
+      <Setter Property="Background" Value="#303035" />
       <Setter Property="Foreground" Value="#F5F5F7" />
     </Style>
     <Style Selector="Button.pill.recording">
@@ -185,6 +185,14 @@
             <Grid Classes="row" ColumnDefinitions="*,Auto">
               <TextBlock Classes="label" Text="Notificar ao salvar" VerticalAlignment="Center" />
               <ToggleSwitch Grid.Column="1" x:Name="NotifySaveToggle" VerticalAlignment="Center" />
+            </Grid>
+            <Rectangle Classes="sep" />
+            <Grid Classes="row" ColumnDefinitions="*,Auto">
+              <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                <TextBlock Classes="label" Text="Editar vídeo ao terminar a gravação" />
+                <TextBlock Classes="hint" Text="Abre o editor para cortar, desenhar e desfocar" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" x:Name="EditAfterToggle" VerticalAlignment="Center" />
             </Grid>
             <Rectangle Classes="sep" />
             <Grid Classes="row" ColumnDefinitions="*,Auto">

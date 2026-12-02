@@ -32,6 +32,9 @@
       <Button Classes="tool" x:Name="PixelateButton" ToolTip.Tip="Pixelizar  (B)">
         <local:LineIcon Data="M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z" />
       </Button>
+      <Button Classes="tool" x:Name="BlurButton" ToolTip.Tip="Desfocar  (D)">
+        <local:LineIcon Data="M12 3 C12 3 5 10.5 5 15 A7 7 0 0 0 19 15 C19 10.5 12 3 12 3 Z" />
+      </Button>
 
       <Rectangle Classes="divider" />
 

@@ -15,8 +15,58 @@
         <TextBlock x:Name="DetailText" FontSize="11" Foreground="#8E8E93" />
       </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0">
+        <Border x:Name="CameraSplit" Classes="split">
+         <StackPanel Orientation="Horizontal">
+          <Button x:Name="CameraButton" Classes="part" Content="Câmera"
+                  ToolTip.Tip="Mostra a câmera sobre a tela (entra no vídeo). Arraste para mover e use a roda do mouse para mudar o tamanho" />
+          <Rectangle Classes="seam" />
+          <Button x:Name="CameraMenuButton" Classes="part chevron" ToolTip.Tip="Escolher a câmera e o formato">
+            <Path Data="M1 1.5 L5 5.5 L9 1.5" Classes="chev" />
+            <Button.Flyout>
+              <Flyout Placement="TopEdgeAlignedRight">
+                <StackPanel Spacing="10" MinWidth="260">
+                  <TextBlock Text="Câmera" FontSize="11" Foreground="#8E8E93" />
+                  <ComboBox x:Name="CameraCombo" HorizontalAlignment="Stretch" />
+                  <TextBlock Text="Formato" FontSize="11" Foreground="#8E8E93" />
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button x:Name="ShapeRectButton" Classes="pill" Content="Retângulo" MinWidth="0" />
+                    <Button x:Name="ShapeCircleButton" Classes="pill" Content="Círculo" MinWidth="0" />
+                  </StackPanel>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Espessura da borda" FontSize="11" Foreground="#8E8E93" />
+                    <TextBlock x:Name="CameraBorderText" Grid.Column="1" Text="3 px" FontSize="11" Foreground="#F5F5F7" />
+                  </Grid>
+                  <Slider x:Name="CameraBorderSlider" Minimum="0" Maximum="12" Value="3" TickFrequency="1" IsSnapToTickEnabled="True" />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+         </StackPanel>
+        </Border>
+        <!-- Antes e durante a gravação -->
+        <Border x:Name="MicSplit" Classes="split">
+         <StackPanel Orientation="Horizontal">
+          <Button x:Name="MicButton" Classes="part" Content="Microfone" ToolTip.Tip="Gravar o microfone" />
+          <Rectangle Classes="seam" />
+          <Button x:Name="MicMenuButton" Classes="part chevron" ToolTip.Tip="Escolher o microfone e ajustar o volume">
+            <Path Data="M1 1.5 L5 5.5 L9 1.5" Classes="chev" />
+            <Button.Flyout>
+              <Flyout Placement="TopEdgeAlignedRight">
+                <StackPanel Spacing="10" MinWidth="280">
+                  <TextBlock Text="Microfone" FontSize="11" Foreground="#8E8E93" />
+                  <ComboBox x:Name="MicCombo" HorizontalAlignment="Stretch" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Volume" FontSize="11" Foreground="#8E8E93" />
+                    <TextBlock x:Name="MicVolumeText" Grid.Column="1" Text="100%" FontSize="11" Foreground="#F5F5F7" />
+                  </Grid>
+                  <Slider x:Name="MicVolumeSlider" Minimum="0" Maximum="200" Value="100" TickFrequency="10" IsSnapToTickEnabled="True" />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+         </StackPanel>
+        </Border>
         <!-- Antes de gravar -->
-        <Button x:Name="MicButton" Classes="pill" Content="Microfone" MinWidth="0" ToolTip.Tip="Gravar o microfone" />
         <Button x:Name="SystemButton" Classes="pill" Content="Áudio do PC" MinWidth="0" ToolTip.Tip="Gravar o som que sai do computador" />
         <ComboBox x:Name="QualityCombo" Classes="pill" ToolTip.Tip="Qualidade do vídeo: reduz a altura (nunca amplia)">
           <ComboBoxItem Content="Original" />
@@ -37,6 +87,8 @@
         <Button x:Name="PauseButton" Classes="pill" Content="Pausar" MinWidth="0" IsVisible="False" />
         <Button x:Name="DiscardButton" Classes="pill" Content="Descartar" MinWidth="0" IsVisible="False" ToolTip.Tip="Cancela a gravação sem salvar nada (clique duas vezes para confirmar)" />
         <Button x:Name="StopButton" Classes="pill primary" Content="Parar" MinWidth="0" IsVisible="False" />
+        <!-- Só quando o painel substitui a bolinha: fecha e volta para ela -->
+        <Button x:Name="CollapseButton" Classes="pill" Content="✕" MinWidth="0" Padding="9,0" IsVisible="False" ToolTip.Tip="Fechar o painel e voltar para a bolinha" />
       </StackPanel>
     </Grid>
     <!-- Ferramentas do desenho (só durante o modo desenho) -->

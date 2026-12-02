@@ -11,6 +11,13 @@
   <Canvas>
     <local:SelectionCanvas x:Name="Selection" />
 
+    <!-- Antes de selecionar: um clique pega a tela toda (print ou gravação) -->
+    <Border x:Name="FullScreenPill" Classes="toolbar" Cursor="Arrow">
+      <Button Classes="tool" x:Name="FullScreenButton" ToolTip.Tip="Tela toda  (Ctrl+A)">
+        <local:LineIcon Data="M3 5 H21 V16 H3 Z M8 20 H16 M12 16 V20" />
+      </Button>
+    </Border>
+
     <local:AnnotationToolbar x:Name="Toolbar" IsVisible="False" Cursor="Arrow" />
   </Canvas>
 </Window>

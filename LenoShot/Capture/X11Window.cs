@@ -283,6 +283,61 @@ internal static partial class X11Window
     private static partial int XTranslateCoordinates(IntPtr display, IntPtr source, IntPtr dest, int srcX, int srcY,
         out int destX, out int destY, out IntPtr child);
 
+    /// <summary>
+    /// Recorta a janela em círculo ou retângulo arredondado (extensão Shape do X11). Assim a forma
+    /// não depende de transparência (sem compositor, os cantos transparentes saem pretos).
+    /// </summary>
+    public static void SetShape(IntPtr window, int width, int height, bool circle, int radius)
+    {
+        var display = XOpenDisplay(IntPtr.Zero);
+        if (display == IntPtr.Zero)
+            return;
+        try
+        {
+            var pixmap = XCreatePixmap(display, window, (uint)width, (uint)height, 1);
+            var gc = XCreateGC(display, pixmap, 0, IntPtr.Zero);
+            XSetForeground(display, gc, 0);
+            XFillRectangle(display, pixmap, gc, 0, 0, (uint)width, (uint)height);
+            XSetForeground(display, gc, 1);
+            if (circle)
+            {
+                XFillArc(display, pixmap, gc, 0, 0, (uint)width, (uint)height, 0, 360 * 64);
+            }
+            else
+            {
+                var r = Math.Clamp(radius, 0, Math.Min(width, height) / 2);
+                var d = (uint)(r * 2);
+                XFillRectangle(display, pixmap, gc, r, 0, (uint)(width - 2 * r), (uint)height);
+                XFillRectangle(display, pixmap, gc, 0, r, (uint)width, (uint)(height - 2 * r));
+                XFillArc(display, pixmap, gc, 0, 0, d, d, 0, 360 * 64);
+                XFillArc(display, pixmap, gc, width - 2 * r - 1, 0, d, d, 0, 360 * 64);
+                XFillArc(display, pixmap, gc, 0, height - 2 * r - 1, d, d, 0, 360 * 64);
+                XFillArc(display, pixmap, gc, width - 2 * r - 1, height - 2 * r - 1, d, d, 0, 360 * 64);
+            }
+            XShapeCombineMask(display, window, 0 /* ShapeBounding */, 0, 0, pixmap, 0 /* ShapeSet */);
+            XFreeGC(display, gc);
+            XFreePixmap(display, pixmap);
+            XFlush(display);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            // sem a extensão Shape: fica retangular
+        }
+        finally
+        {
+            XCloseDisplay(display);
+        }
+    }
+
+    [LibraryImport(LibX11)] private static partial IntPtr XCreatePixmap(IntPtr display, IntPtr drawable, uint width, uint height, uint depth);
+    [LibraryImport(LibX11)] private static partial int XFreePixmap(IntPtr display, IntPtr pixmap);
+    [LibraryImport(LibX11)] private static partial IntPtr XCreateGC(IntPtr display, IntPtr drawable, ulong mask, IntPtr values);
+    [LibraryImport(LibX11)] private static partial int XFreeGC(IntPtr display, IntPtr gc);
+    [LibraryImport(LibX11)] private static partial int XSetForeground(IntPtr display, IntPtr gc, ulong color);
+    [LibraryImport(LibX11)] private static partial int XFillRectangle(IntPtr display, IntPtr drawable, IntPtr gc, int x, int y, uint width, uint height);
+    [LibraryImport(LibX11)] private static partial int XFillArc(IntPtr display, IntPtr drawable, IntPtr gc, int x, int y, uint width, uint height, int angle1, int angle2);
+    [LibraryImport("libXext.so.6")] private static partial void XShapeCombineMask(IntPtr display, IntPtr dest, int destKind, int xOff, int yOff, IntPtr src, int op);
+
     [LibraryImport(LibXinerama)]
     private static partial IntPtr XineramaQueryScreens(IntPtr display, out int count);
 }

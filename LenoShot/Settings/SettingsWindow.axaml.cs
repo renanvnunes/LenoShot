@@ -12,7 +12,7 @@ namespace LenoShot.Settings;
 
 public partial class SettingsWindow : ChromeWindow
 {
-    private static readonly string[] Palette = ["#FF453A", "#FFD60A", "#32D74B", "#0A84FF", "#FFFFFF", "#1C1C1E"];
+    private static readonly string[] Palette = ["#FF453A", "#FFD60A", "#32D74B", "#0A84FF", "#FFFFFF", "#141416"];
 
     private static readonly (string Keys, string Action)[] CaptureKeys =
     [
@@ -75,6 +75,8 @@ public partial class SettingsWindow : ChromeWindow
         // Notificações
         NotifySaveToggle.IsChecked = _settings.NotifyOnSave;
         NotifySaveToggle.IsCheckedChanged += (_, _) => Update(s => s.NotifyOnSave = NotifySaveToggle.IsChecked == true);
+        EditAfterToggle.IsChecked = _settings.EditAfterRecording;
+        EditAfterToggle.IsCheckedChanged += (_, _) => Update(s => s.EditAfterRecording = EditAfterToggle.IsChecked == true);
         NotifyCopyToggle.IsChecked = _settings.NotifyOnCopy;
         NotifyCopyToggle.IsCheckedChanged += (_, _) => Update(s => s.NotifyOnCopy = NotifyCopyToggle.IsChecked == true);
 
@@ -240,7 +242,7 @@ public partial class SettingsWindow : ChromeWindow
 
             var cap = new Border
             {
-                Background = SolidColorBrush.Parse("#3A3A3C"),
+                Background = SolidColorBrush.Parse("#26262A"),
                 CornerRadius = new CornerRadius(5),
                 Padding = new Thickness(7, 2),
                 Margin = new Thickness(0, 4, 10, 4),

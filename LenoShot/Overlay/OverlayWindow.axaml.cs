@@ -37,8 +37,12 @@ public partial class OverlayWindow : Window
         Selection.SelectionStarted += (_, _) =>
         {
             Toolbar.IsVisible = false;
+            FullScreenPill.IsVisible = false;
             _session.OnSelectionStarted(this);
         };
+        FullScreenButton.Focusable = false;
+        FullScreenButton.Click += (_, _) => SelectFullScreen();
+        SizeChanged += (_, _) => PlaceFullScreenPill();
         Selection.SelectionCompleted += (_, _) => ShowToolbar();
 
         Toolbar.Attach(Selection);
@@ -79,6 +83,7 @@ public partial class OverlayWindow : Window
                 WindowState = WindowState.FullScreen;
             Activate();
             Selection.Focus();
+            PlaceFullScreenPill();
         };
     }
 
@@ -88,6 +93,7 @@ public partial class OverlayWindow : Window
     internal void ResetSelection()
     {
         Selection.Reset();
+        FullScreenPill.IsVisible = true;
         Toolbar.IsVisible = false;
         Toolbar.ResetUndo();
     }
@@ -99,6 +105,24 @@ public partial class OverlayWindow : Window
         if (!IsActive)
             Activate();
         Selection.Focus();
+    }
+
+    /// <summary>Seleciona o monitor inteiro, sem precisar arrastar; as ações (salvar, copiar, gravar…) valem como numa seleção normal.</summary>
+    private void SelectFullScreen()
+    {
+        _session.OnSelectionStarted(this);
+        Selection.SelectAll();
+        FullScreenPill.IsVisible = false;
+        ShowToolbar();
+        Selection.Focus();
+    }
+
+    /// <summary>O botão "tela toda" fica no topo, centralizado.</summary>
+    private void PlaceFullScreenPill()
+    {
+        FullScreenPill.Measure(Size.Infinity);
+        Canvas.SetLeft(FullScreenPill, Math.Max(0, (Bounds.Width - FullScreenPill.DesiredSize.Width) / 2));
+        Canvas.SetTop(FullScreenPill, 66);
     }
 
     private void StartScrollCapture()
@@ -149,6 +173,12 @@ public partial class OverlayWindow : Window
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (e.Key == Key.A && e.KeyModifiers.HasFlag(KeyModifiers.Control) && !Selection.IsEditingText)
+        {
+            SelectFullScreen();
+            e.Handled = true;
+            return;
+        }
         if (Toolbar.HandleKey(e))
             e.Handled = true;
     }
