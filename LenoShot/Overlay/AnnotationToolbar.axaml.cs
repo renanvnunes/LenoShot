@@ -31,6 +31,7 @@ public partial class AnnotationToolbar : UserControl
     public event EventHandler? CloseRequested;
     public event EventHandler? ScrollCaptureRequested;
     public event EventHandler? RecordRequested;
+    public event EventHandler? OcrRequested;
 
     public AnnotationToolbar()
     {
@@ -58,6 +59,7 @@ public partial class AnnotationToolbar : UserControl
         CloseButton.Click += (_, _) => CloseRequested?.Invoke(this, EventArgs.Empty);
         ScrollButton.Click += (_, _) => ScrollCaptureRequested?.Invoke(this, EventArgs.Empty);
         RecordButton.Click += (_, _) => RecordRequested?.Invoke(this, EventArgs.Empty);
+        OcrButton.Click += (_, _) => OcrRequested?.Invoke(this, EventArgs.Empty);
         ClearButton.Click += (_, _) => _canvas?.ClearAnnotations();
     }
 
@@ -81,7 +83,7 @@ public partial class AnnotationToolbar : UserControl
     public bool ShowScrollButton
     {
         get => ScrollButton.IsVisible;
-        set => ScrollButton.IsVisible = RecordButton.IsVisible = value;
+        set => ScrollButton.IsVisible = RecordButton.IsVisible = OcrButton.IsVisible = value;
     }
 
     /// <summary>Liga a barra a uma área de desenho e aplica as preferências do usuário.</summary>
@@ -203,6 +205,7 @@ public partial class AnnotationToolbar : UserControl
             case Key.O when !ctrl && ShowScrollButton: ScrollCaptureRequested?.Invoke(this, EventArgs.Empty); return true;
             case >= Key.D1 and <= Key.D6 when !ctrl: SelectColor(Palette[e.Key - Key.D1]); return true;
             case Key.Delete: _canvas.ClearAnnotations(); return true;
+            case Key.X when !ctrl && ShowScrollButton: OcrRequested?.Invoke(this, EventArgs.Empty); return true;
             case Key.V when !ctrl && ShowScrollButton: RecordRequested?.Invoke(this, EventArgs.Empty); return true;
             case Key.P when !ctrl: SelectTool(Tool.Pen); return true;
             case Key.L when !ctrl: SelectTool(Tool.Line); return true;

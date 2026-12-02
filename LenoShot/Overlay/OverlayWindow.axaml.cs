@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using LenoShot.Capture;
+using LenoShot.Ocr;
 using LenoShot.Services;
+using LenoShot.Services.Ocr;
 
 namespace LenoShot.Overlay;
 
@@ -52,6 +54,7 @@ public partial class OverlayWindow : Window
         Toolbar.CloseRequested += (_, _) => _session.End();
         Toolbar.ScrollCaptureRequested += (_, _) => StartScrollCapture();
         Toolbar.RecordRequested += (_, _) => StartRecord();
+        Toolbar.OcrRequested += (_, _) => StartOcr();
 
         // Se a janela for fechada por fora (ex.: gerenciador de janelas), encerra a sessão toda
         Closed += (_, _) => _session.End();
@@ -132,6 +135,17 @@ public partial class OverlayWindow : Window
 
         var global = new PixelRect(px.X + _screenBounds.X, px.Y + _screenBounds.Y, px.Width, px.Height);
         _session.RequestScrollCapture(new ScrollCaptureRequest(global, _screenBounds, _scaling));
+    }
+
+    /// <summary>Extrai o texto da área selecionada (sem as marcações) e abre a janela com o resultado.</summary>
+    private void StartOcr()
+    {
+        if (Selection.SelectionInPixels is not { } px || Selection.Source is not { } source)
+            return;
+
+        var image = OcrPreprocessor.Prepare(source, px.X, px.Y, px.Width, px.Height);
+        _session.End();
+        OcrWindow.Open(new TesseractOcrEngine(), image);
     }
 
     private void StartRecord()

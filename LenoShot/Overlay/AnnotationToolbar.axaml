@@ -61,6 +61,9 @@
       <Button Classes="tool" x:Name="ScrollButton" ToolTip.Tip="Captura com rolagem  (O)">
         <local:LineIcon Data="M5 3 H19 M5 21 H19 M12 7 V17 M8.5 13.5 L12 17 L15.5 13.5" />
       </Button>
+      <Button Classes="tool" x:Name="OcrButton" ToolTip.Tip="Extrair texto da área  (X)">
+        <local:LineIcon Data="M4 8 V4 H8 M16 4 H20 V8 M20 16 V20 H16 M8 20 H4 V16 M8 9 H16 M12 9 V16" />
+      </Button>
       <Button Classes="tool" x:Name="RecordButton" ToolTip.Tip="Gravar vídeo da área  (V)">
         <local:LineIcon Data="M3 7 H15 V17 H3 Z M15 11 L21 7 V17 L15 13" />
       </Button>

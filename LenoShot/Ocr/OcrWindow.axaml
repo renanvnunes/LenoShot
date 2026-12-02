@@ -1,0 +1,42 @@
+<c:ChromeWindow xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:c="using:LenoShot.Controls"
+                x:Class="LenoShot.Ocr.OcrWindow"
+                Title="Texto extraído"
+                Width="560" Height="460" MinWidth="360" MinHeight="260"
+                WindowStartupLocation="CenterScreen"
+                ShowMaximizeButton="False">
+  <c:ChromeWindow.Styles>
+    <!-- Campo de texto sem o fundo e a borda do tema, para casar com o cartão escuro -->
+    <Style Selector="TextBox#ResultBox /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="TextBox#ResultBox:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="TextBox#ResultBox:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </c:ChromeWindow.Styles>
+  <Grid RowDefinitions="*,Auto" Margin="20,4,20,18">
+    <Border Background="#141416" CornerRadius="12" Padding="4">
+      <Grid>
+        <TextBox x:Name="ResultBox" AcceptsReturn="True" TextWrapping="Wrap" FontSize="14"
+                 Background="Transparent" BorderThickness="0" Padding="12,10"
+                 Foreground="#F5F5F7" IsVisible="False" />
+        <StackPanel x:Name="StatusPanel" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+          <ProgressBar x:Name="Spinner" IsIndeterminate="True" Width="160" Height="4" />
+          <TextBlock x:Name="StatusText" Text="Extraindo texto…" FontSize="13" Foreground="#8E8E93"
+                     HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="440" TextAlignment="Center" />
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,14,0,0">
+      <TextBlock x:Name="CountText" FontSize="12" Foreground="#8E8E93" VerticalAlignment="Center" />
+      <Button x:Name="CloseButton" Grid.Column="1" Classes="pill" Content="Fechar" MinWidth="0" Margin="0,0,8,0" />
+      <Button x:Name="CopyButton" Grid.Column="2" Classes="pill primary" Content="Copiar texto" MinWidth="0" IsEnabled="False" />
+    </Grid>
+  </Grid>
+</c:ChromeWindow>
