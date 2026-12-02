@@ -110,7 +110,7 @@ public sealed class SelectionCanvas : Control
         if (EditorMode && CurrentTool == Tool.None)
             return; // no editor não há seleção para criar: escolha uma ferramenta
 
-        if (CurrentTool == Tool.Pixelate && Source is null)
+        if (CurrentTool is Tool.Pixelate or Tool.Blur && Source is null)
             return; // sem imagem congelada (desenho ao vivo) não há o que pixelizar
 
         var hit = CurrentTool == Tool.None ? HitTest(pos) : Edges.None;
@@ -320,6 +320,7 @@ public sealed class SelectionCanvas : Control
         Tool.Arrow => new ArrowAnnotation(CurrentColor, CurrentSize),
         Tool.Rectangle => new RectangleAnnotation(CurrentColor, CurrentSize),
         Tool.Pixelate => new PixelateAnnotation(Source!, PixelScale),
+        Tool.Blur => new BlurAnnotation(Source!, PixelScale),
         _ => throw new ArgumentOutOfRangeException(nameof(tool)),
     };
 

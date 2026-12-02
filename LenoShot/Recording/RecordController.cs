@@ -18,7 +18,7 @@ namespace LenoShot.Recording;
 public sealed class RecordController
 {
     private const int FrameThickness = 2; // moldura fina e discreta, por fora da área gravada
-    private const int PanelWidth = 800; // cabe: áudio, qualidade, formato, cancelar e gravar
+    private const int PanelWidth = 960; // cabe: câmera, microfone, áudio, qualidade, formato, cancelar e gravar
 
     private readonly RecordRequest _request;
     private readonly List<FloatingWindow> _frame = [];
@@ -27,6 +27,7 @@ public sealed class RecordController
     private ScreenRecorder? _recorder;
     private LiveDrawWindow? _draw;
     private ZoomWindow? _zoom;
+    private CameraWindow? _camera;
     private PixelRect _panelBase;        // posição/tamanho do painel fora do modo desenho
     private PixelRect _panelMonitor;     // monitor onde o painel está
     private double _panelScale = 1;
@@ -34,6 +35,9 @@ public sealed class RecordController
     private bool _panelOverlapsArea;
     private bool _busy;
     private bool _closed;
+    private bool _revealed;      // painel sobre a área, aberto de propósito pela bolinha
+    private PanelHandle? _handle;
+    private List<CameraSource.Device> _cameraList = [];
     private string? _note;
 
     public event EventHandler? Finished;
@@ -52,7 +56,44 @@ public sealed class RecordController
         _panel.SetAudio(settings.RecordMic, settings.RecordSystemAudio);
         _panel.SetQuality(settings.RecordMaxHeight);
         _panel.SetFormat(ParseFormat(settings.RecordFormat));
+        _panel.SetMic(settings.MicDevice, settings.MicVolume);
+        _panel.SetCameraShape(settings.CameraCircle);
+        _panel.SetCameraBorder(settings.CameraBorder);
         UpdateReadyDetail();
+        _panel.CameraMenuOpening += async (_, _) =>
+        {
+            _cameraList = await CameraSource.ListAsync();
+            _panel.SetCameras(_cameraList, AppSettings.Current.CameraDevice);
+        };
+        _panel.MicMenuOpening += async (_, _) => _panel.SetMics(await AudioDevices.ListMicsAsync());
+        _panel.CameraSelected += async (_, id) =>
+        {
+            AppSettings.Current.CameraDevice = id;
+            AppSettings.Current.Save();
+            if (_camera?.IsVisible == true)
+                await SetCameraAsync(true);
+        };
+        _panel.CameraShapeChanged += (_, circle) =>
+        {
+            AppSettings.Current.CameraCircle = circle;
+            AppSettings.Current.Save();
+            _camera?.SetCircle(circle);
+        };
+        _panel.CameraBorderChanged += (_, value) =>
+        {
+            AppSettings.Current.CameraBorder = value;
+            AppSettings.Current.Save();
+            _camera?.SetBorder(value);
+        };
+        _panel.CollapseRequested += (_, _) => TogglePanelFromHandle();
+        _panel.MicChanged += async (_, _) => await ApplyMicAsync();
+        _panel.MicVolumeChanged += async (_, volume) =>
+        {
+            AppSettings.Current.MicVolume = volume;
+            AppSettings.Current.Save();
+            if (_recorder is not null)
+                await _recorder.SetMicVolumeAsync(volume);
+        };
         _panel.QualityChanged += (_, _) => UpdateReadyDetail();
         _panel.FormatChanged += (_, _) => UpdateReadyDetail();
         _panel.DiscardRequested += async (_, _) => await CancelRecordingAsync();
@@ -63,11 +104,13 @@ public sealed class RecordController
         _panel.StopRequested += async (_, _) => await StopAsync();
         _panel.DrawToggled += (_, _) => ToggleDrawing();
         _panel.ZoomToggled += (_, _) => ToggleZoom();
+        _panel.CameraToggled += (_, _) => _ = SetCameraAsync(_camera?.IsVisible != true);
         _panel.Moved += (_, rect) => OnPanelMoved(rect);
         _timer.Tick += (_, _) =>
         {
             UpdateTime();
             KeepOnTop();
+            KeepPanelOutOfVideo();
         };
     }
 
@@ -85,9 +128,76 @@ public sealed class RecordController
         foreach (var w in _frame)
             if (w.IsVisible && w.NativeHandle is { } h)
                 windows.Add(h);
+        if (_camera is { IsVisible: true } && _camera.NativeHandle is { } c)
+            windows.Add(c);
+        if (_handle is { IsVisible: true } && _handle.NativeHandle is { } hd)
+            windows.Add(hd);
         if (_panel.IsVisible && _panel.NativeHandle is { } p)
             windows.Add(p); // por último: fica por cima de tudo
         PlatformWindow.RaiseToTop(windows);
+    }
+
+    /// <summary>Painel escondido sobre a área: uma bolinha discreta o abre e fecha.</summary>
+    private void ShowHandle()
+    {
+        if (_handle is null)
+        {
+            _handle = new PanelHandle(_panelMonitor, _panelScale);
+            _handle.Clicked += (_, _) => TogglePanelFromHandle();
+            _handle.PlaceNear(new PixelPoint(_panelBase.X + _panelBase.Width / 2 - (int)(16 * _panelScale),
+                _panelBase.Y - (int)(38 * _panelScale)));
+        }
+        _panel.SetCollapsible(true);
+        if (!_handle.IsVisible)
+            _handle.Show();
+    }
+
+    private void TogglePanelFromHandle()
+    {
+        if (_recorder is null || IsDrawing)
+            return;
+        SetPanelOpen(!_panel.IsVisible);
+    }
+
+    /// <summary>O painel abre onde a bolinha está (ela pode ter sido movida, até para outro monitor).</summary>
+    private void AnchorPanelToHandle()
+    {
+        if (_handle is null || !_handle.IsVisible)
+            return;
+        var h = _handle.CurrentRect;
+        var screen = _panel.Screens.ScreenFromPoint(h.Center) ?? _panel.Screens.Primary;
+        if (screen is null)
+            return;
+        var m = screen.Bounds;
+        _panelMonitor = m;
+        _panelScale = screen.Scaling;
+        var gap = (int)(10 * _panelScale);
+        var w = (int)(PanelWidth * _panelScale);
+        var ph = (int)(52 * _panelScale);
+        var x = Math.Clamp(h.X + h.Width / 2 - w / 2, m.X + gap, Math.Max(m.X + gap, m.Right - w - gap));
+        var up = h.Y - gap - ph >= m.Y + gap;
+        var y = up ? h.Y - gap - ph : h.Bottom + gap;
+        _panelBase = new PixelRect(x, y, w, ph);
+        _panelGrowsUp = up;
+        _panel.SetMenusBelow(_panelBase.Y >= _request.Area.Bottom);
+    }
+
+    /// <summary>Painel sobre a área: ou o painel aberto, ou a bolinha — nunca os dois.</summary>
+    private void SetPanelOpen(bool open)
+    {
+        _revealed = open;
+        if (open)
+        {
+            AnchorPanelToHandle();
+            _handle?.Hide();
+            _panel.PlaceAt(_panelBase, _panelScale);
+            _panel.Show();
+        }
+        else
+        {
+            _panel.Hide();
+            _handle?.Show();
+        }
     }
 
     /// <summary>
@@ -114,6 +224,25 @@ public sealed class RecordController
         {
             _panelOverlapsArea = true;
             _panel.Hide();
+        }
+    }
+
+    /// <summary>
+    /// O painel nunca fica dentro da área gravada enquanto grava (senão apareceria no vídeo): se ele
+    /// estiver sobre a área, esconde, e a gravação passa a ser controlada pela bandeja. No modo
+    /// desenho a tela está congelada e o painel precisa aparecer para as ferramentas.
+    /// </summary>
+    private void KeepPanelOutOfVideo()
+    {
+        if (_recorder is null || _closed || IsDrawing || _revealed || _panel.IsDragging || _panel.IsMenuOpen || !_panel.IsVisible)
+            return;
+        if (_panel.ActualRect() is { } rect && rect.Intersects(_request.Area))
+        {
+            _panelOverlapsArea = true;
+            _panel.Hide();
+            // Painel arrastado para dentro da área: a bolinha assume, perto de onde ele estava
+            ShowHandle();
+            _handle?.PlaceNear(new PixelPoint(rect.X + rect.Width / 2 - (int)(16 * _panelScale), rect.Y));
         }
     }
 
@@ -202,7 +331,12 @@ public sealed class RecordController
             _panelOverlapsArea = false;
         }
         _panel.PlaceAt(_panelBase, _panelScale);
+        _panel.SetMenusBelow(_panelBase.Y >= _request.Area.Bottom);
         _panel.Show();
+
+        // A câmera volta ligada se estava ligada da última vez
+        if (AppSettings.Current.RecordCamera)
+            _ = SetCameraAsync(true);
 
         // Modo desenho: a janela só aparece (congelando a área) quando o desenho é ligado
         _draw = new LiveDrawWindow(a, _request.Scaling);
@@ -215,6 +349,57 @@ public sealed class RecordController
             _panel.SetZoom(_zoom.IsOn);
             StateChanged?.Invoke(this, EventArgs.Empty);
         };
+    }
+
+    /// <summary>Mostra ou esconde a câmera sobre a tela; a escolha fica salva para a próxima gravação.</summary>
+    private async Task SetCameraAsync(bool on)
+    {
+        var settings = AppSettings.Current;
+        if (!on)
+        {
+            _camera?.CloseCamera();
+            _panel.SetCamera(false);
+            settings.RecordCamera = false;
+            settings.Save();
+            return;
+        }
+
+        var devices = await CameraSource.ListAsync();
+        if (devices.Count == 0)
+        {
+            SystemIntegration.Notify("Nenhuma câmera encontrada", "Conecte uma webcam e tente de novo");
+            _panel.SetCamera(false);
+            return;
+        }
+        if (_closed)
+            return;
+
+        if (_camera is null)
+        {
+            _camera = new CameraWindow(_request.Monitor, _request.Scaling, settings.CameraWidth, settings.CameraCircle);
+            _camera.AppearanceChanged += (_, _) =>
+            {
+                settings.CameraWidth = _camera.WidthPx;
+                settings.CameraCircle = _camera.IsCircle;
+                settings.Save();
+                _panel.SetCameraShape(_camera.IsCircle);
+            };
+            _camera.Failed += (_, message) =>
+            {
+                SystemIntegration.Notify("Não foi possível abrir a câmera", message);
+                _ = SetCameraAsync(false);
+            };
+            _camera.SetBorder(settings.CameraBorder);
+            _camera.PlaceInCorner(_request.Area);
+        }
+
+        _panel.SetCamera(true);
+        settings.RecordCamera = true;
+        settings.Save();
+        _cameraList = devices;
+        _panel.SetCameraShape(_camera.IsCircle);
+        var chosen = devices.FirstOrDefault(d => d.Id == settings.CameraDevice) ?? devices[0];
+        await _camera.OpenAsync(chosen);
     }
 
     /// <summary>Liga/desliga o modo desenho (só durante a gravação).</summary>
@@ -261,9 +446,14 @@ public sealed class RecordController
         if (_panelOverlapsArea)
         {
             if (on)
+            {
+                _handle?.Hide();
                 _panel.Show();
+            }
             else
-                _panel.Hide();
+            {
+                SetPanelOpen(false);
+            }
         }
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -297,8 +487,8 @@ public sealed class RecordController
         // do usuário e não deve fazê-lo sumir ao desligar o desenho. Só deixa de ser "escondido"
         // (controlado pela bandeja) se for levado para fora da área.
         var overlaps = _panelBase.Intersects(_request.Area);
-        if (_recorder is null || !overlaps)
-            _panelOverlapsArea = overlaps;
+        _panelOverlapsArea = overlaps;
+        _panel.SetMenusBelow(_panelBase.Y >= _request.Area.Bottom);
 
         if (drawing)
             _panel.PlaceAt(DrawingPanelRect(), _panelScale);
@@ -309,7 +499,7 @@ public sealed class RecordController
     {
         var s = _panelScale;
         var gap = (int)(10 * s);
-        var w = (int)(760 * s);
+        var w = (int)(900 * s);
         var h = (int)(108 * s);
         var m = _panelMonitor;
         var cx = _panelBase.X + _panelBase.Width / 2;
@@ -338,6 +528,8 @@ public sealed class RecordController
         settings.RecordSystemAudio = _panel.SystemAudioWanted;
         settings.RecordMaxHeight = _panel.QualityHeight;
         settings.RecordFormat = ScreenRecorder.Extension(_panel.Format);
+        settings.MicDevice = _panel.MicDevice;
+        settings.MicVolume = _panel.MicVolume;
         settings.Save();
 
         _panel.SetRecording();
@@ -350,10 +542,13 @@ public sealed class RecordController
 
         // Última conferência antes de gravar: nada de moldura nem painel dentro da área
         HideIntrudingWindows();
+        if (_panelOverlapsArea)
+            ShowHandle();
 
         var format = _panel.Format;
         var recorder = new ScreenRecorder(_request.Area, settings.RecordFps, _panel.MicEnabled, _panel.SystemAudioEnabled,
             _panel.QualityHeight, format, format == RecordFormat.Gif ? GifLimit : null);
+        recorder.ConfigureMic(_panel.MicEnabled, _panel.MicDevice, _panel.MicVolume);
         if (!await recorder.StartAsync())
         {
             if (Environment.GetEnvironmentVariable("LENOSHOT_DEBUG") == "1")
@@ -375,6 +570,32 @@ public sealed class RecordController
                 $"[LenoShot] gravando: painel real={_panel.ActualRect()} visível={_panel.IsVisible} cruza={_panelOverlapsArea}"),
                 TimeSpan.FromSeconds(1.5));
         StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Microfone ligado/desligado ou trocado: guarda a escolha e, se já grava, aplica ao vivo.</summary>
+    private async Task ApplyMicAsync()
+    {
+        var settings = AppSettings.Current;
+        settings.RecordMic = _panel.MicWanted;
+        settings.MicDevice = _panel.MicDevice;
+        settings.Save();
+        if (_recorder is null || _busy)
+            return;
+
+        _busy = true;
+        try
+        {
+            _recorder.ConfigureMic(_panel.MicEnabled, _panel.MicDevice, _panel.MicVolume);
+            // Em pausa (inclusive a do painel aberto) a mudança vale ao continuar, sem lacuna extra
+            if (!await _recorder.RestartSegmentAsync())
+                SystemIntegration.Notify("Não foi possível trocar o microfone", Truncate(_recorder.LastLog));
+            _note = _recorder.Warning;
+        }
+        finally
+        {
+            _busy = false;
+        }
+        UpdateTime();
     }
 
     public async Task TogglePauseAsync()
@@ -412,6 +633,7 @@ public sealed class RecordController
         var recorder = _recorder;
         _draw?.SetDrawing(false);
         _zoom?.Dismiss();
+        _handle?.Hide();
         _panel.Show();
         _panel.SetBusy(recorder.Format == RecordFormat.Mp4 ? "Salvando o vídeo…" : $"Convertendo para {ScreenRecorder.Extension(recorder.Format).ToUpperInvariant()}…");
 
@@ -420,6 +642,9 @@ public sealed class RecordController
             SystemIntegration.Notify("Gravação vazia", Truncate(recorder.LastLog));
         else if (AppSettings.Current.NotifyOnSave)
             SystemIntegration.Notify("Gravação salva", file, revealPath: file);
+
+        if (file is not null && AppSettings.Current.EditAfterRecording)
+            _ = LenoShot.VideoEditor.VideoEditorLauncher.OpenAsync(file);
 
         _recorder = null;
         _busy = false;
@@ -471,6 +696,8 @@ public sealed class RecordController
         _frame.Clear();
         _draw?.Close();
         _zoom?.Close();
+        _camera?.Close();
+        _handle?.Close();
         _panel.Close();
         Finished?.Invoke(this, EventArgs.Empty);
     }

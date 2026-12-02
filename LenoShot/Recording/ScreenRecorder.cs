@@ -24,8 +24,10 @@ public sealed class ScreenRecorder
 {
     private readonly PixelRect _area;
     private readonly int _fps;
-    private readonly bool _mic;
-    private readonly bool _system;
+    private bool _mic;
+    private bool _system;
+    private string? _micDevice;
+    private int _micVolume = 100;
     private readonly string _tempDir = Path.Combine(Path.GetTempPath(), $"LenoShot-rec-{Guid.NewGuid():N}");
     private readonly List<string> _segments = [];
     private readonly Stopwatch _clock = new();
@@ -51,6 +53,7 @@ public sealed class ScreenRecorder
     private Process? _process;
     private string? _micSource;
     private string? _systemSource;
+    private bool _micActive;
 
     private readonly int _maxHeight;
 
@@ -134,7 +137,7 @@ public sealed class ScreenRecorder
     /// No Windows também lê o PATH atual do registro, para achar um ffmpeg instalado (ex.: pelo
     /// winget) depois que o app já estava aberto.
     /// </summary>
-    private static string? FindFfmpeg()
+    internal static string? FindFfmpeg()
     {
         var exe = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
         var dirs = new List<string> { AppContext.BaseDirectory };
@@ -184,6 +187,57 @@ public sealed class ScreenRecorder
         return true;
     }
 
+    /// <summary>Microfone escolhido (null = padrão do sistema), volume em % e se está ligado.</summary>
+    public void ConfigureMic(bool enabled, string? device, int volume)
+    {
+        if (Format == RecordFormat.Gif)
+            return;
+        _mic = enabled;
+        _micDevice = device;
+        _micVolume = Math.Clamp(volume, 0, 200);
+    }
+
+    /// <summary>
+    /// Aplica a mudança de microfone à gravação em andamento: fecha o segmento e abre outro (uma
+    /// pequena lacuna, como numa pausa). Em pausa, só vale ao continuar.
+    /// </summary>
+    public async Task<bool> RestartSegmentAsync()
+    {
+        if (IsPaused || _process is null)
+            return true;
+        _clock.Stop();
+        await StopSegmentAsync();
+        await ResolveAudioSourcesAsync();
+        if (await StartSegmentAsync())
+        {
+            _clock.Start();
+            return true;
+        }
+        IsPaused = true; // não subiu: fica como pausada, para o usuário tentar continuar
+        return false;
+    }
+
+    /// <summary>Muda o volume do microfone sem cortar a gravação (comando ao vivo para o filtro do ffmpeg).</summary>
+    public async Task SetMicVolumeAsync(int volume)
+    {
+        _micVolume = Math.Clamp(volume, 0, 200);
+        var process = _process;
+        if (process is null || !_micActive || process.HasExited)
+            return;
+        try
+        {
+            // Tecla "c" do ffmpeg: "<filtro> <tempo> <comando> <valor>"; -1 = agora
+            await process.StandardInput.WriteAsync($"cvolume@mic -1 volume {VolumeText()}\n");
+            await process.StandardInput.FlushAsync();
+        }
+        catch (Exception)
+        {
+            // o segmento acabou de fechar: o novo já usa o volume novo
+        }
+    }
+
+    private string VolumeText() => (_micVolume / 100.0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
     public async Task PauseAsync()
     {
         if (IsPaused || _process is null)
@@ -197,6 +251,7 @@ public sealed class ScreenRecorder
     {
         if (!IsPaused)
             return true;
+        await ResolveAudioSourcesAsync(); // o microfone pode ter mudado durante a pausa
         if (!await StartSegmentAsync())
             return false;
         IsPaused = false;
@@ -298,27 +353,48 @@ public sealed class ScreenRecorder
                 "-i", $"{display}+{_area.X},{_area.Y}"]);
         }
 
-        // Entradas seguintes: áudio (microfone e/ou o que sai nas caixas)
-        var audio = 0;
-        foreach (var source in new[] { _micSource, _systemSource })
+        // Entradas seguintes: áudio (microfone e/ou o que sai nas caixas). Todo vídeo (menos GIF) leva
+        // uma faixa de áudio — silenciosa se não houver fonte —, para os segmentos poderem ser emendados
+        // mesmo se o microfone for ligado ou trocado no meio da gravação.
+        var inputs = 0;
+        var labels = new List<string>();
+        var filters = new List<string>();
+        _micActive = false;
+        void AddAudioInput(string source)
         {
-            if (source is null)
-                continue;
             if (OperatingSystem.IsWindows())
                 args.AddRange([.. InputQueue, "-f", "dshow", "-audio_buffer_size", "50", "-i", $"audio={source}"]);
             else
                 args.AddRange([.. InputQueue, "-f", "pulse", "-i", source]);
-            audio++;
+            inputs++;
+        }
+        if (_micSource is not null)
+        {
+            AddAudioInput(_micSource);
+            filters.Add($"[{inputs}:a]volume@mic={VolumeText()}[m]");
+            labels.Add("[m]");
+            _micActive = true;
+        }
+        if (_systemSource is not null)
+        {
+            AddAudioInput(_systemSource);
+            labels.Add($"[{inputs}:a]");
+        }
+        var hasAudio = Format != RecordFormat.Gif;
+        if (hasAudio && labels.Count == 0)
+        {
+            args.AddRange(["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]);
+            inputs++;
+            labels.Add($"[{inputs}:a]");
         }
 
-        if (audio == 2)
+        if (hasAudio)
         {
-            args.AddRange(["-filter_complex", "[1:a][2:a]amix=inputs=2:duration=longest:normalize=0[a]",
-                "-map", "0:v", "-map", "[a]"]);
-        }
-        else if (audio == 1)
-        {
-            args.AddRange(["-map", "0:v", "-map", "1:a"]);
+            if (labels.Count == 2)
+                filters.Add($"{labels[0]}{labels[1]}amix=inputs=2:duration=longest:normalize=0[a]");
+            else
+                filters.Add($"{labels[0]}anull[a]");
+            args.AddRange(["-filter_complex", string.Join(";", filters), "-map", "0:v", "-map", "[a]"]);
         }
 
         // Qualidade escolhida: reduz para a altura máxima (nunca amplia); a largura segue a proporção
@@ -327,8 +403,8 @@ public sealed class ScreenRecorder
             args.AddRange(["-vf", $"scale=-2:{_maxHeight}:flags=lanczos"]);
 
         args.AddRange(["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"]);
-        if (audio > 0)
-            args.AddRange(["-c:a", "aac", "-b:a", "160k"]);
+        if (hasAudio)
+            args.AddRange(["-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2"]);
         args.Add(file);
 
         var process = StartFfmpeg(args, redirectInput: true);
@@ -441,6 +517,8 @@ public sealed class ScreenRecorder
 
     private async Task ResolveAudioSourcesAsync()
     {
+        _micSource = _systemSource = null;
+        Warning = null;
         if (OperatingSystem.IsWindows())
         {
             await ResolveWindowsAudioSourcesAsync();
@@ -449,7 +527,9 @@ public sealed class ScreenRecorder
 
         if (_mic)
         {
-            _micSource = (await SystemIntegration.RunAsync("pactl", ["get-default-source"]))?.Trim();
+            _micSource = !string.IsNullOrEmpty(_micDevice)
+                ? _micDevice
+                : (await SystemIntegration.RunAsync("pactl", ["get-default-source"]))?.Trim();
             if (string.IsNullOrEmpty(_micSource))
             {
                 _micSource = null;
@@ -472,7 +552,7 @@ public sealed class ScreenRecorder
         ["stereo mix", "mixagem estéreo", "mixagem estereo", "mixage stéréo", "mezcla estéreo",
          "stereomix", "what u hear", "wave out", "virtual-audio-capturer", "cable output"];
 
-    private static bool IsLoopback(string device) =>
+    internal static bool IsLoopback(string device) =>
         LoopbackNames.Any(n => device.Contains(n, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
@@ -487,7 +567,9 @@ public sealed class ScreenRecorder
         var devices = await ListDirectShowAudioDevicesAsync();
         if (_mic)
         {
-            _micSource = devices.FirstOrDefault(d => !IsLoopback(d));
+            _micSource = _micDevice is not null && devices.Contains(_micDevice)
+                ? _micDevice
+                : devices.FirstOrDefault(d => !IsLoopback(d));
             if (_micSource is null)
                 Warning = "Microfone não encontrado — gravando sem ele.";
         }
@@ -502,7 +584,7 @@ public sealed class ScreenRecorder
     }
 
     /// <summary>Nomes dos dispositivos de áudio do DirectShow, como o ffmpeg os lista.</summary>
-    private static async Task<List<string>> ListDirectShowAudioDevicesAsync()
+    internal static async Task<List<string>> ListDirectShowAudioDevicesAsync()
     {
         var devices = new List<string>();
         try

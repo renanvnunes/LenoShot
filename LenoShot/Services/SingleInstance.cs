@@ -18,7 +18,18 @@ public sealed class SingleInstance : IDisposable
         {
             var dir = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
             if (string.IsNullOrEmpty(dir))
-                dir = Path.GetTempPath();
+            {
+                // Sem XDG_RUNTIME_DIR: pasta própria do usuário, privada (0700), em vez do /tmp compartilhado.
+                dir = Path.Combine(Path.GetTempPath(), $"LenoShot-{Environment.UserName}");
+                try
+                {
+                    if (!OperatingSystem.IsWindows())
+                        Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                    else
+                        Directory.CreateDirectory(dir);
+                }
+                catch { /* usa mesmo assim */ }
+            }
             return Path.Combine(dir, "LenoShot.sock");
         }
     }
@@ -47,11 +58,12 @@ public sealed class SingleInstance : IDisposable
     public static SingleInstance StartServer(Action<string> onCommand)
     {
         var path = SocketPath;
-        if (File.Exists(path))
-            File.Delete(path); // socket órfão de uma execução anterior
+        try { File.Delete(path); } catch { /* socket órfão de uma execução anterior; o Bind avisa se falhar */ }
 
         var server = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         server.Bind(new UnixDomainSocketEndPoint(path));
+        if (!OperatingSystem.IsWindows())
+            try { File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite); } catch { /* ignorado */ }
         server.Listen(4);
         return new SingleInstance(server, onCommand);
     }

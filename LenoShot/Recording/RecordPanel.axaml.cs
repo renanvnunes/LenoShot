@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using LenoShot.Capture;
@@ -18,9 +19,32 @@ public partial class RecordPanel : FloatingWindow
     public event EventHandler? StopRequested;
     public event EventHandler? DrawToggled;
     public event EventHandler? ZoomToggled;
+    public event EventHandler? CameraToggled;
+    /// <summary>"✕": fechar o painel e voltar para a bolinha.</summary>
+    public event EventHandler? CollapseRequested;
     public event EventHandler? QualityChanged;
     public event EventHandler? FormatChanged;
     public event EventHandler? DiscardRequested;
+    /// <summary>Microfone ligado/desligado ou trocado (vale antes e durante a gravação).</summary>
+    public event EventHandler? MicChanged;
+    public event EventHandler<int>? MicVolumeChanged;
+    public event EventHandler<string?>? CameraSelected;
+    public event EventHandler<bool>? CameraShapeChanged;
+    public event EventHandler<int>? CameraBorderChanged;
+    /// <summary>Um menu (câmera ou microfone) vai abrir: quem usa o painel preenche a lista.</summary>
+    public event EventHandler? CameraMenuOpening;
+    public event EventHandler? MicMenuOpening;
+
+    /// <summary>Algum menu (câmera ou microfone) está aberto: o painel não deve sumir nem ser tocado.</summary>
+    public bool IsMenuOpen { get; private set; }
+
+    /// <summary>O painel está sendo arrastado agora.</summary>
+    public bool IsDragging => _dragging;
+    public string? MicDevice { get; private set; }
+    public int MicVolume { get; private set; } = 100;
+    private bool _populating;
+    private List<CameraSource.Device> _cameras = [];
+    private List<AudioDevices.Mic> _mics = [];
 
     /// <summary>Alturas oferecidas (0 = original), na ordem em que o botão alterna.</summary>
     public static readonly int[] QualityOptions = [0, 1080, 720, 480];
@@ -55,12 +79,21 @@ public partial class RecordPanel : FloatingWindow
         InitializeComponent();
         UseOverrideRedirect(); // o GNOME não pode empurrar o painel para dentro da área gravada
 
+        // Os menus (câmera/microfone) fecham junto com o painel
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && !IsVisible)
+                CloseMenus();
+        };
+
         StartButton.Click += (_, _) => StartRequested?.Invoke(this, EventArgs.Empty);
         CancelButton.Click += (_, _) => CancelRequested?.Invoke(this, EventArgs.Empty);
         PauseButton.Click += (_, _) => PauseToggled?.Invoke(this, EventArgs.Empty);
         StopButton.Click += (_, _) => StopRequested?.Invoke(this, EventArgs.Empty);
         DrawButton.Click += (_, _) => DrawToggled?.Invoke(this, EventArgs.Empty);
         ZoomButton.Click += (_, _) => ZoomToggled?.Invoke(this, EventArgs.Empty);
+        CameraButton.Click += (_, _) => CameraToggled?.Invoke(this, EventArgs.Empty);
+        CollapseButton.Click += (_, _) => CollapseRequested?.Invoke(this, EventArgs.Empty);
         DiscardButton.Click += (_, _) =>
         {
             if (_discardArmed)
@@ -117,7 +150,50 @@ public partial class RecordPanel : FloatingWindow
             SetFormat(FormatOptions[FormatCombo.SelectedIndex]);
             FormatChanged?.Invoke(this, EventArgs.Empty);
         };
-        MicButton.Click += (_, _) => SetAudio(!MicEnabled, SystemAudioEnabled);
+        MicButton.Click += (_, _) =>
+        {
+            SetAudio(!MicEnabled, SystemAudioEnabled);
+            MicChanged?.Invoke(this, EventArgs.Empty);
+        };
+        CameraMenuButton.Flyout!.Opened += (_, _) => { MicMenuButton.Flyout?.Hide(); IsMenuOpen = true; CameraMenuOpening?.Invoke(this, EventArgs.Empty); };
+        CameraMenuButton.Flyout!.Closed += (_, _) => IsMenuOpen = false;
+        MicMenuButton.Flyout!.Opened += (_, _) => { CameraMenuButton.Flyout?.Hide(); IsMenuOpen = true; MicMenuOpening?.Invoke(this, EventArgs.Empty); };
+        MicMenuButton.Flyout!.Closed += (_, _) => IsMenuOpen = false;
+        CameraMenuClose.Click += (_, _) => CameraMenuButton.Flyout?.Hide();
+        MicMenuClose.Click += (_, _) => MicMenuButton.Flyout?.Hide();
+        ShapeRectButton.Click += (_, _) => { SetCameraShape(false); CameraShapeChanged?.Invoke(this, false); };
+        ShapeCircleButton.Click += (_, _) => { SetCameraShape(true); CameraShapeChanged?.Invoke(this, true); };
+        CameraCombo.SelectionChanged += (_, _) =>
+        {
+            if (_populating || CameraCombo.SelectedIndex < 0 || CameraCombo.SelectedIndex >= _cameras.Count)
+                return;
+            CameraSelected?.Invoke(this, _cameras[CameraCombo.SelectedIndex].Id);
+        };
+        MicCombo.SelectionChanged += (_, _) =>
+        {
+            if (_populating || MicCombo.SelectedIndex < 0 || MicCombo.SelectedIndex >= _mics.Count)
+                return;
+            MicDevice = _mics[MicCombo.SelectedIndex].Id;
+            // Escolher um microfone liga a gravação dele
+            SetAudio(true, SystemAudioEnabled);
+            MicChanged?.Invoke(this, EventArgs.Empty);
+        };
+        CameraBorderSlider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty || _populating)
+                return;
+            var value = (int)Math.Round(CameraBorderSlider.Value);
+            CameraBorderText.Text = value == 0 ? "sem borda" : value + " px";
+            CameraBorderChanged?.Invoke(this, value);
+        };
+        MicVolumeSlider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty || _populating)
+                return;
+            MicVolume = (int)Math.Round(MicVolumeSlider.Value);
+            MicVolumeText.Text = MicVolume + "%";
+            MicVolumeChanged?.Invoke(this, MicVolume);
+        };
         SystemButton.Click += (_, _) => SetAudio(MicEnabled, !SystemAudioEnabled);
     }
 
@@ -143,7 +219,8 @@ public partial class RecordPanel : FloatingWindow
         Format = format;
         FormatCombo.SelectedIndex = Math.Max(0, Array.IndexOf(FormatOptions, format));
         var gif = format == RecordFormat.Gif;
-        MicButton.IsEnabled = SystemButton.IsEnabled = !gif;
+        MicButton.IsEnabled = MicMenuButton.IsEnabled = SystemButton.IsEnabled = !gif;
+        MicSplit.Opacity = gif ? 0.4 : 1;
         ApplyAudio();
     }
 
@@ -167,7 +244,7 @@ public partial class RecordPanel : FloatingWindow
         var gif = Format == RecordFormat.Gif;
         MicEnabled = _micWanted && !gif;
         SystemAudioEnabled = _systemWanted && !gif;
-        MicButton.Classes.Set("primary", MicEnabled);
+        MicSplit.Classes.Set("on", MicEnabled);
         SystemButton.Classes.Set("primary", SystemAudioEnabled);
     }
 
@@ -183,12 +260,81 @@ public partial class RecordPanel : FloatingWindow
     }
 
     /// <summary>Troca para os controles de gravação em andamento.</summary>
+    /// <summary>Fecha os menus de câmera e microfone (e não deixa o painel achar que ainda há menu aberto).</summary>
+    public void CloseMenus()
+    {
+        CameraMenuButton.Flyout?.Hide();
+        MicMenuButton.Flyout?.Hide();
+        IsMenuOpen = false;
+    }
+
     public void SetRecording()
     {
-        MicButton.IsVisible = SystemButton.IsVisible = QualityCombo.IsVisible = FormatCombo.IsVisible = CancelButton.IsVisible = StartButton.IsVisible = false;
+        CloseMenus();
+        SystemButton.IsVisible = QualityCombo.IsVisible = FormatCombo.IsVisible = CancelButton.IsVisible = StartButton.IsVisible = false;
         ZoomButton.IsVisible = DrawButton.IsVisible = PauseButton.IsVisible = DiscardButton.IsVisible = StopButton.IsVisible = true;
         Pulse.Fill = Red;
     }
+
+    /// <summary>Define o microfone e o volume escolhidos (das preferências).</summary>
+    public void SetMic(string? device, int volume)
+    {
+        MicDevice = device;
+        MicVolume = Math.Clamp(volume, 0, 200);
+        _populating = true;
+        MicVolumeSlider.Value = MicVolume;
+        MicVolumeText.Text = MicVolume + "%";
+        _populating = false;
+    }
+
+    public void SetMics(List<AudioDevices.Mic> mics)
+    {
+        _populating = true;
+        _mics = mics;
+        MicCombo.ItemsSource = mics.Select(m => m.Name).ToList();
+        var index = mics.FindIndex(m => m.Id == MicDevice);
+        MicCombo.SelectedIndex = index >= 0 ? index : 0;
+        _populating = false;
+    }
+
+    public void SetCameras(List<CameraSource.Device> cameras, string? selectedId)
+    {
+        _populating = true;
+        _cameras = cameras;
+        CameraCombo.ItemsSource = cameras.Select(c => c.Name).ToList();
+        var index = cameras.FindIndex(c => c.Id == selectedId);
+        CameraCombo.SelectedIndex = index >= 0 ? index : (cameras.Count > 0 ? 0 : -1);
+        _populating = false;
+    }
+
+    /// <summary>Os menus abrem para o lado oposto à área gravada (senão entrariam no vídeo).</summary>
+    public void SetMenusBelow(bool below)
+    {
+        var placement = below ? PlacementMode.BottomEdgeAlignedRight : PlacementMode.TopEdgeAlignedRight;
+        foreach (var button in new[] { CameraMenuButton, MicMenuButton })
+            if (button.Flyout is Avalonia.Controls.Primitives.PopupFlyoutBase flyout)
+                flyout.Placement = placement;
+    }
+
+    /// <summary>Mostra o "✕" que recolhe o painel para a bolinha.</summary>
+    public void SetCollapsible(bool on) => CollapseButton.IsVisible = on;
+
+    public void SetCameraBorder(int thickness)
+    {
+        _populating = true;
+        CameraBorderSlider.Value = thickness;
+        CameraBorderText.Text = thickness == 0 ? "sem borda" : thickness + " px";
+        _populating = false;
+    }
+
+    public void SetCameraShape(bool circle)
+    {
+        ShapeRectButton.Classes.Set("primary", !circle);
+        ShapeCircleButton.Classes.Set("primary", circle);
+    }
+
+    /// <summary>Destaca o botão enquanto a câmera está sobre a tela.</summary>
+    public void SetCamera(bool on) => CameraSplit.Classes.Set("on", on);
 
     public void SetZoom(bool on) => ZoomButton.Classes.Set("primary", on);
 

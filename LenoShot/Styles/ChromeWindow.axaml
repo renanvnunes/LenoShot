@@ -12,7 +12,7 @@
     <Setter Property="Foreground" Value="#A1A1A6" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="7">
+        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="9">
           <Path Data="{TemplateBinding Tag}" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.3"
                 StrokeLineCap="Round" StrokeJoin="Round" Width="10" Height="10" Stretch="None"
                 HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -20,11 +20,11 @@
       </ControlTemplate>
     </Setter>
     <Style Selector="^:pointerover">
-      <Setter Property="Background" Value="#2C2C2E" />
+      <Setter Property="Background" Value="#1D1D20" />
       <Setter Property="Foreground" Value="#F5F5F7" />
     </Style>
     <Style Selector="^:pressed">
-      <Setter Property="Background" Value="#3A3A3C" />
+      <Setter Property="Background" Value="#26262A" />
     </Style>
   </ControlTheme>
 
@@ -37,17 +37,17 @@
       <ControlTemplate>
         <Panel>
           <Border x:Name="PART_Frame"
-                  Background="#1C1C1E"
-                  BorderBrush="#3A3A3C"
+                  Background="#141416"
+                  BorderBrush="#26262A"
                   BorderThickness="1"
-                  CornerRadius="12" ClipToBounds="True">
+                  CornerRadius="14" ClipToBounds="True">
             <Grid RowDefinitions="Auto,*">
               <!-- Barra de título -->
               <Grid x:Name="PART_TitleBar" Height="40" Background="Transparent"
                     ColumnDefinitions="Auto,*,Auto">
                 <TextBlock Grid.ColumnSpan="3" Text="{TemplateBinding Title}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"
-                           FontSize="13" FontWeight="Normal" Foreground="#E5E5EA"
+                           FontSize="12.5" FontWeight="Normal" Foreground="#9A9AA2"
                            IsHitTestVisible="False" />
                 <ContentPresenter Grid.Column="0" Content="{TemplateBinding TitleBarContent}"
                                   VerticalAlignment="Center" Margin="16,0,0,0" />

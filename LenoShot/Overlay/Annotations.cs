@@ -18,6 +18,7 @@ public enum Tool
     Marker,
     Text,
     Pixelate,
+    Blur,
 }
 
 /// <summary>
@@ -192,7 +193,7 @@ public sealed class CounterAnnotation(Color color, double size, Point center, in
         context.DrawEllipse(new SolidColorBrush(Color), new Pen(Brushes.White, Math.Max(1.5, Radius * 0.12)), center, Radius, Radius);
 
         var text = new FormattedText(Number.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture,
-            FlowDirection.LeftToRight, Font, Radius * 1.05, IsLight(Color) ? new SolidColorBrush(Color.Parse("#1C1C1E")) : Brushes.White);
+            FlowDirection.LeftToRight, Font, Radius * 1.05, IsLight(Color) ? new SolidColorBrush(Color.Parse("#141416")) : Brushes.White);
         context.DrawText(text, new Point(center.X - text.Width / 2, center.Y - text.Height / 2));
     }
 
@@ -293,5 +294,83 @@ public sealed class PixelateAnnotation(ScreenImage source, double pixelScale) : 
         }
 
         return new ScreenImage(w, h, small).ToBitmap();
+    }
+}
+
+/// <summary>Desfoca a área para esconder informações sensíveis (suave, diferente do mosaico).</summary>
+public sealed class BlurAnnotation(ScreenImage source, double pixelScale) : Annotation(Colors.Transparent, 0)
+{
+    private Rect _rect;
+    private Bitmap? _blurred;
+
+    public override bool IsEmpty => _rect.Width < 3 || _rect.Height < 3;
+
+    public override void Drag(Point start, Point current)
+    {
+        _rect = new Rect(start, current).Normalize();
+        _blurred?.Dispose();
+        _blurred = null; // recalculado no próximo Render
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        if (IsEmpty)
+            return;
+        _blurred ??= BuildBlurred();
+        if (_blurred is not null)
+            context.DrawImage(_blurred, _rect);
+    }
+
+    private Bitmap? BuildBlurred()
+    {
+        var px = new PixelRect(
+            (int)(_rect.X * pixelScale), (int)(_rect.Y * pixelScale),
+            (int)(_rect.Width * pixelScale), (int)(_rect.Height * pixelScale))
+            .Intersect(new PixelRect(0, 0, source.Width, source.Height));
+        if (px.Width < 1 || px.Height < 1)
+            return null;
+
+        var w = px.Width;
+        var h = px.Height;
+        var data = new byte[w * h * 4];
+        for (var y = 0; y < h; y++)
+            Buffer.BlockCopy(source.Pixels, (px.Y + y) * source.Stride + px.X * 4, data, y * w * 4, w * 4);
+
+        // Três passadas de desfoque de caixa aproximam um desfoque gaussiano forte
+        var radius = Math.Max(6, (int)(9 * pixelScale));
+        var temp = new byte[data.Length];
+        for (var pass = 0; pass < 3; pass++)
+        {
+            BoxBlur(data, temp, w, h, radius, horizontal: true);
+            BoxBlur(temp, data, w, h, radius, horizontal: false);
+        }
+        for (var i = 3; i < data.Length; i += 4)
+            data[i] = 255;
+        return new ScreenImage(w, h, data).ToBitmap();
+    }
+
+    private static void BoxBlur(byte[] src, byte[] dst, int w, int h, int radius, bool horizontal)
+    {
+        var lines = horizontal ? h : w;
+        var length = horizontal ? w : h;
+        var step = horizontal ? 4 : w * 4;
+        for (var line = 0; line < lines; line++)
+        {
+            var origin = horizontal ? line * w * 4 : line * 4;
+            for (var c = 0; c < 3; c++)
+            {
+                long sum = 0;
+                // Janela deslizante com as bordas repetidas
+                for (var k = -radius; k <= radius; k++)
+                    sum += src[origin + Math.Clamp(k, 0, length - 1) * step + c];
+                var size = radius * 2 + 1;
+                for (var i = 0; i < length; i++)
+                {
+                    dst[origin + i * step + c] = (byte)(sum / size);
+                    sum += src[origin + Math.Min(i + radius + 1, length - 1) * step + c]
+                         - src[origin + Math.Max(i - radius, 0) * step + c];
+                }
+            }
+        }
     }
 }

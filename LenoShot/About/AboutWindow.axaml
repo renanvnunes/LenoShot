@@ -8,7 +8,7 @@
                 ShowMaximizeButton="False">
   <c:ChromeWindow.Styles>
     <Style Selector="Border.card">
-      <Setter Property="Background" Value="#2C2C2E" />
+      <Setter Property="Background" Value="#1D1D20" />
       <Setter Property="CornerRadius" Value="10" />
     </Style>
     <Style Selector="Grid.row">
@@ -36,7 +36,7 @@
       <Setter Property="Margin" Value="12,0,0,6" />
     </Style>
     <Style Selector="Border.chip">
-      <Setter Property="Background" Value="#2C2C2E" />
+      <Setter Property="Background" Value="#1D1D20" />
       <Setter Property="CornerRadius" Value="7" />
       <Setter Property="Padding" Value="9,4" />
       <Setter Property="Margin" Value="0,0,6,6" />
@@ -89,7 +89,7 @@
             <Button Grid.Column="1" Classes="link" x:Name="LicenseButton" Content="MIT · ver texto" />
           </Grid>
           <Border x:Name="LicensePanel" IsVisible="False" Margin="14,0,14,12" Padding="12,10"
-                  Background="#1C1C1E" CornerRadius="8" MaxHeight="220">
+                  Background="#141416" CornerRadius="8" MaxHeight="220">
             <ScrollViewer>
               <SelectableTextBlock x:Name="LicenseText" FontSize="11.5" Foreground="#AEAEB2"
                                    TextWrapping="Wrap" LineHeight="17" />

@@ -26,6 +26,32 @@ public sealed class AppSettings
     /// <summary>Formato do arquivo: "mp4", "webm" ou "gif".</summary>
     public string RecordFormat { get; set; } = "mp4";
 
+    // ───────────── Câmera na gravação ─────────────
+
+    /// <summary>Mostra a câmera sobre a tela durante a gravação.</summary>
+    public bool RecordCamera { get; set; }
+
+    /// <summary>Largura da câmera na tela, em pixels (a roda do mouse sobre ela ajusta).</summary>
+    public int CameraWidth { get; set; } = 280;
+
+    /// <summary>Câmera escolhida (id do dispositivo); vazio = a primeira.</summary>
+    public string? CameraDevice { get; set; }
+
+    /// <summary>Microfone escolhido (nome da fonte); vazio = o padrão do sistema.</summary>
+    public string? MicDevice { get; set; }
+
+    /// <summary>Volume do microfone na gravação, em porcentagem.</summary>
+    public int MicVolume { get; set; } = 100;
+
+    /// <summary>Espessura da borda da câmera (0 = sem borda).</summary>
+    public int CameraBorder { get; set; } = 3;
+
+    /// <summary>Câmera em círculo (senão, retângulo de cantos arredondados).</summary>
+    public bool CameraCircle { get; set; }
+
+    /// <summary>Abre o editor de vídeo (cortar, desenhar, desfocar) quando a gravação termina.</summary>
+    public bool EditAfterRecording { get; set; } = true;
+
     /// <summary>Duração máxima de um GIF, em segundos (a gravação para sozinha ao chegar nela).</summary>
     public int GifMaxSeconds { get; set; } = 10;
 

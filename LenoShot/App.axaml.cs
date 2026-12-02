@@ -103,6 +103,10 @@ public partial class App : Application
             case "record-cancel":
                 _ = _record?.CancelRecordingAsync();
                 break;
+            case "edit-video" when command.Length > "edit-video ".Length:
+                // edit-video CAMINHO: abre o editor de vídeo num arquivo existente
+                _ = LenoShot.VideoEditor.VideoEditorLauncher.OpenAsync(command["edit-video ".Length..].Trim().Trim('"'));
+                break;
             case "settings":
                 OpenSettings();
                 break;
@@ -285,6 +289,31 @@ public partial class App : Application
         StartCapture();
     }
 
+    /// <summary>Escolhe um vídeo no disco e abre no editor.</summary>
+    private static async Task PickAndEditVideoAsync()
+    {
+        var host = new Window { Width = 1, Height = 1, ShowInTaskbar = false, Opacity = 0, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+        host.Show();
+        try
+        {
+            var folder = AppSettings.Current.VideoFolder;
+            var start = Directory.Exists(folder) ? await host.StorageProvider.TryGetFolderFromPathAsync(new Uri(folder)) : null;
+            var files = await host.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+            {
+                Title = "Escolha o vídeo para editar",
+                SuggestedStartLocation = start,
+                AllowMultiple = false,
+                FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Vídeos") { Patterns = ["*.mp4", "*.webm", "*.mkv", "*.mov", "*.gif"] }],
+            });
+            if (files.Count > 0 && files[0].Path.LocalPath is { Length: > 0 } path)
+                await LenoShot.VideoEditor.VideoEditorLauncher.OpenAsync(path);
+        }
+        finally
+        {
+            host.Close();
+        }
+    }
+
     private void SetupTray(IClassicDesktopStyleApplicationLifetime desktop)
     {
         var captureItem = new NativeMenuItem("Capturar área");
@@ -312,6 +341,9 @@ public partial class App : Application
         _cancelItem = new NativeMenuItem("Descartar gravação") { IsEnabled = false };
         _cancelItem.Click += (_, _) => _ = _record?.CancelRecordingAsync();
 
+        var editVideoItem = new NativeMenuItem("Editar vídeo…");
+        editVideoItem.Click += (_, _) => _ = PickAndEditVideoAsync();
+
         var settingsItem = new NativeMenuItem("Configurações…");
         settingsItem.Click += (_, _) => OpenSettings();
 
@@ -325,7 +357,7 @@ public partial class App : Application
         {
             Icon = AppIcon.Create(),
             ToolTipText = "LenoShot",
-            Menu = new NativeMenu { Items = { captureItem, delayItem, new NativeMenuItemSeparator(), recordItem, _zoomItem, _drawItem, _pauseItem, _stopItem, _cancelItem, new NativeMenuItemSeparator(), settingsItem, aboutItem, new NativeMenuItemSeparator(), quitItem } },
+            Menu = new NativeMenu { Items = { captureItem, delayItem, new NativeMenuItemSeparator(), recordItem, _zoomItem, _drawItem, _pauseItem, _stopItem, _cancelItem, editVideoItem, new NativeMenuItemSeparator(), settingsItem, aboutItem, new NativeMenuItemSeparator(), quitItem } },
         };
         // Durante uma gravação, clicar no ícone da bandeja para a gravação
         tray.Clicked += (_, _) =>

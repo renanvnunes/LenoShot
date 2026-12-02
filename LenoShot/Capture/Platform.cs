@@ -112,6 +112,15 @@ internal static class PlatformWindow
             X11Window.RaiseToTop(windows);
     }
 
+    /// <summary>Recorta a janela em círculo ou retângulo arredondado (tamanho em pixels).</summary>
+    public static void SetShape(IntPtr window, int width, int height, bool circle, int radius)
+    {
+        if (OperatingSystem.IsWindows())
+            Win32Window.SetShape(window, width, height, circle, radius);
+        else
+            X11Window.SetShape(window, width, height, circle, radius);
+    }
+
     /// <summary>Posição e tamanho reais da janela na tela.</summary>
     public static PixelRect? GetRect(IntPtr window) =>
         OperatingSystem.IsWindows() ? Win32Window.GetRect(window) : X11Window.GetRect(window);

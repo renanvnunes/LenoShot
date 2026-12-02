@@ -57,6 +57,18 @@ internal static partial class Win32Window
     public static PixelRect? GetRect(nint window) =>
         GetWindowRect(window, out var r) ? new PixelRect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) : null;
 
+    /// <summary>Recorta a janela em círculo ou retângulo arredondado.</summary>
+    public static void SetShape(nint window, int width, int height, bool circle, int radius)
+    {
+        var region = circle ? CreateEllipticRgn(0, 0, width + 1, height + 1)
+            : CreateRoundRectRgn(0, 0, width + 1, height + 1, radius * 2, radius * 2);
+        SetWindowRgn(window, region, true); // o sistema passa a ser dono da região
+    }
+
+    [LibraryImport("gdi32.dll")] private static partial nint CreateEllipticRgn(int l, int t, int r, int b);
+    [LibraryImport("gdi32.dll")] private static partial nint CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+    [LibraryImport("user32.dll")] private static partial int SetWindowRgn(nint hwnd, nint region, [MarshalAs(UnmanagedType.Bool)] bool redraw);
+
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect
     {

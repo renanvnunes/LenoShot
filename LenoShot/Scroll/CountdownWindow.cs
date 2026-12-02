@@ -78,7 +78,7 @@ public sealed class CountdownWindow : FloatingWindow
             var center = new Point(Bounds.Width / 2, Bounds.Height / 2);
             var radius = size / 2 - 2;
 
-            context.DrawEllipse(new SolidColorBrush(Color.Parse("#1C1C1E")), new Pen(new SolidColorBrush(Color.Parse("#26FFFFFF")), 1), center, radius, radius);
+            context.DrawEllipse(new SolidColorBrush(Color.Parse("#141416")), new Pen(new SolidColorBrush(Color.Parse("#14FFFFFF")), 1), center, radius, radius);
 
             // Anel de progresso: trilho + arco que vai se fechando
             var ringRadius = radius - 9;

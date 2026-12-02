@@ -20,7 +20,7 @@ public partial class AnnotationToolbar : UserControl
         Color.Parse("#32D74B"), // verde
         Color.Parse("#0A84FF"), // azul
         Color.Parse("#FFFFFF"), // branco
-        Color.Parse("#1C1C1E"), // preto
+        Color.Parse("#141416"), // preto
     ];
 
     private readonly Dictionary<Tool, Button> _toolButtons;
@@ -47,6 +47,7 @@ public partial class AnnotationToolbar : UserControl
             [Tool.Marker] = MarkerButton,
             [Tool.Text] = TextButton,
             [Tool.Pixelate] = PixelateButton,
+            [Tool.Blur] = BlurButton,
         };
         foreach (var (tool, button) in _toolButtons)
             button.Click += (_, _) => SelectTool(tool);
@@ -212,6 +213,7 @@ public partial class AnnotationToolbar : UserControl
             case Key.M when !ctrl: SelectTool(Tool.Marker); return true;
             case Key.T when !ctrl: SelectTool(Tool.Text); return true;
             case Key.B when !ctrl: SelectTool(Tool.Pixelate); return true;
+            case Key.D when !ctrl: SelectTool(Tool.Blur); return true;
             default: return false;
         }
     }

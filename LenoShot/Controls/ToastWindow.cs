@@ -88,8 +88,8 @@ public sealed class ToastWindow : FloatingWindow
         Content = new Border
         {
             Width = ToastWidth,
-            Background = SolidColorBrush.Parse("#1C1C1E"),
-            BorderBrush = SolidColorBrush.Parse("#26FFFFFF"),
+            Background = SolidColorBrush.Parse("#141416"),
+            BorderBrush = SolidColorBrush.Parse("#14FFFFFF"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
             Padding = new Thickness(12),
