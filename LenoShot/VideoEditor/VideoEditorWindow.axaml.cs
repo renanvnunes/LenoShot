@@ -39,6 +39,7 @@ public partial class VideoEditorWindow : ChromeWindow
     private readonly double _factor; // vídeos grandes: traços e texto proporcionalmente maiores
     private readonly List<VideoAnnotation> _annotations = [];
     private readonly List<Segment> _segments = [];
+    private List<Segment>? _speedBase; // estado antes de arrastar um trecho de velocidade
     private readonly List<(VideoTool? Tool, Button Button)> _toolButtons = [];
     private readonly List<Snapshot> _history = [];
     private int _historyIndex = -1;
@@ -57,10 +58,12 @@ public partial class VideoEditorWindow : ChromeWindow
 
     private CancellationTokenSource? _play;
     private CancellationTokenSource? _export;
+    private readonly DispatcherTimer _discardTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private bool _discardArmed;
 
     public VideoEditorWindow() : this("", new VideoInfo(10, 640, 360, 30, false)) { }
 
-    public VideoEditorWindow(string path, VideoInfo info)
+    public VideoEditorWindow(string path, VideoInfo info, bool fromRecording = false)
     {
         InitializeComponent();
         Icon = AppIcon.Create();
@@ -178,6 +181,18 @@ public partial class VideoEditorWindow : ChromeWindow
         RestoreRangeButton.Click += (_, _) => ApplyToRange(seg => { seg.Removed = false; seg.Speed = 1; });
         ClearRangeButton.Click += (_, _) => Timeline.ClearRange();
 
+        // Trechos de velocidade já aplicados: arrastar move, bordas mudam a duração
+        Timeline.SpeedEditStarted += (_, _) => _speedBase = _segments.Select(s => s.Clone()).ToList();
+        Timeline.SpeedEdited += (_, e) => MoveSpeedRun(e);
+        Timeline.SpeedEditCompleted += (_, changed) =>
+        {
+            _speedBase = null;
+            if (changed)
+                Commit();
+            else
+                StatusText.Text = "Arraste o rótulo para mover o trecho · puxe as bordas para mudar a duração";
+        };
+
         PlayButton.Click += (_, _) => TogglePlay();
         UndoButton.Click += (_, _) => Undo();
         RedoButton.Click += (_, _) => Redo();
@@ -189,6 +204,11 @@ public partial class VideoEditorWindow : ChromeWindow
                 OpenFolder(saved);
         };
         CancelButton.Click += (_, _) => _export?.Cancel();
+
+        // Descartar: só para o vídeo que acabou de ser gravado (não apaga arquivos abertos à mão)
+        DiscardButton.IsVisible = fromRecording;
+        DiscardButton.Click += (_, _) => Discard();
+        _discardTimer.Tick += (_, _) => DisarmDiscard();
 
         // Formato inicial: o mesmo do vídeo gravado
         FormatCombo.SelectedIndex = Path.GetExtension(path).ToLowerInvariant() switch { ".webm" => 1, ".gif" => 2, _ => 0 };
@@ -402,6 +422,33 @@ public partial class VideoEditorWindow : ChromeWindow
         seg.End = t;
     }
 
+    /// <summary>Muda a velocidade de [a, b], sem mexer nos trechos removidos.</summary>
+    private void SetSpeed(double a, double b, double speed)
+    {
+        SplitAt(a);
+        SplitAt(b);
+        foreach (var s in _segments.Where(s => !s.Removed && s.Start >= a - 0.02 && s.End <= b + 0.02))
+            s.Speed = speed;
+    }
+
+    /// <summary>
+    /// Reposiciona um trecho de velocidade a partir do estado do início do arraste: o lugar antigo
+    /// volta a 1× e o novo recebe a velocidade (sobrepondo o que houver ali). Assim, voltar o
+    /// arraste devolve tudo como estava.
+    /// </summary>
+    private void MoveSpeedRun(TrimBar.SpeedEdit e)
+    {
+        if (_speedBase is null)
+            return;
+        _segments.Clear();
+        _segments.AddRange(_speedBase.Select(s => s.Clone()));
+        SetSpeed(e.From.Start, e.From.End, 1);
+        SetSpeed(e.Start, e.End, e.From.Speed);
+        MergeSegments();
+        Timeline.InvalidateVisual();
+        UpdateTrimText();
+    }
+
     /// <summary>Junta trechos vizinhos que ficaram iguais (mesma velocidade e remoção).</summary>
     private void MergeSegments()
     {
@@ -424,7 +471,6 @@ public partial class VideoEditorWindow : ChromeWindow
         var on = !Timeline.RangeMode;
         Timeline.RangeMode = on;
         RangeButton.Classes.Set("selected", on);
-        Timeline.Cursor = new Cursor(on ? StandardCursorType.Cross : StandardCursorType.Hand);
         if (!on)
             Timeline.ClearRange();
         else
@@ -889,14 +935,15 @@ public partial class VideoEditorWindow : ChromeWindow
 
         var output = VideoExporter.SuggestOutput(_path, options.Format);
         _export = new CancellationTokenSource();
-        SetExporting(true);
-        StatusText.Text = "Exportando…";
-        Progress.Value = 0;
+        ShowExportOverlay(options);
 
         var progress = new Progress<double>(v =>
         {
-            Progress.Value = v;
-            StatusText.Text = $"Exportando… {(int)(v * 100)}%";
+            if (_export is null)
+                return; // atualização atrasada, depois do fim
+            v = Math.Clamp(v, 0, 1);
+            Ring.Value = v;
+            RingText.Text = $"{(int)(v * 100)}%";
         });
 
         string? error;
@@ -912,9 +959,19 @@ public partial class VideoEditorWindow : ChromeWindow
 
         _export.Dispose();
         _export = null;
-        SetExporting(false);
+        var ok = error is null && File.Exists(output);
+        if (ok)
+        {
+            // Completa o anel e mostra o ✓ por um instante antes de voltar ao editor
+            Ring.Done = true;
+            RingText.Text = "";
+            ExportLabel.Text = "Pronto";
+            CancelButton.IsVisible = false;
+            await Task.Delay(700);
+        }
+        await HideExportOverlayAsync();
 
-        if (error is null && File.Exists(output))
+        if (ok)
         {
             StatusText.Text = $"Salvo: {output}";
             _savedPath = output;
@@ -930,10 +987,58 @@ public partial class VideoEditorWindow : ChromeWindow
         return null;
     }
 
+    // ───────────── Descartar ─────────────
+
+    /// <summary>1º clique arma ("Confirmar descarte" por 3 s); 2º fecha o editor e apaga a gravação.</summary>
+    private void Discard()
+    {
+        if (!_discardArmed)
+        {
+            _discardArmed = true;
+            DiscardButton.Content = "Confirmar descarte";
+            DiscardButton.Classes.Set("danger", true);
+            _discardTimer.Start();
+            return;
+        }
+
+        DisarmDiscard();
+        var path = _path;
+        StopPlayback();
+        Close(); // o Closed para a reprodução e solta o quadro atual
+        _ = DeleteRecordingAsync(path);
+    }
+
+    private void DisarmDiscard()
+    {
+        _discardTimer.Stop();
+        _discardArmed = false;
+        DiscardButton.Content = "Descartar";
+        DiscardButton.Classes.Set("danger", false);
+    }
+
+    /// <summary>Apaga o arquivo; tenta algumas vezes porque o ffmpeg da prévia pode ainda estar com ele aberto.</summary>
+    private static async Task DeleteRecordingAsync(string path)
+    {
+        if (string.IsNullOrEmpty(path))
+            return;
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            try
+            {
+                if (File.Exists(path))
+                    File.Delete(path);
+                SystemIntegration.Notify("Gravação descartada", Path.GetFileName(path));
+                return;
+            }
+            catch (IOException) { await Task.Delay(300); }
+            catch (UnauthorizedAccessException) { await Task.Delay(300); }
+        }
+        SystemIntegration.Notify("Não foi possível apagar a gravação", path, revealPath: path);
+    }
+
     private static string Truncate(string? text) =>
         string.IsNullOrWhiteSpace(text) ? "erro desconhecido" : text.Length > 200 ? text[^200..] : text;
 
-    /// <summary>Durante a exportação só o painel de exportação fica à vista, com o andamento e o cancelar.</summary>
     private string? _savedPath;
 
     private static void OpenFolder(string path)
@@ -948,28 +1053,28 @@ public partial class VideoEditorWindow : ChromeWindow
         catch { /* sem gerenciador de arquivos */ }
     }
 
-    private void SetExporting(bool on)
+    /// <summary>Durante a exportação o editor fica escurecido por baixo do anel de andamento.</summary>
+    private void ShowExportOverlay(ExportOptions options)
     {
-        ToolsBorder.IsVisible = !on;
-        VideoBorder.IsVisible = !on;
-        TransportGrid.IsVisible = !on;
-        SelectionGrid.IsVisible = !on;
-        ExportOptions.IsVisible = !on;
-        ExportButton.IsVisible = !on;
-        CancelButton.IsVisible = on;
-        if (on)
-            OpenFolderButton.IsVisible = false;
-        Progress.IsVisible = on;
-        Progress.Height = on ? 8 : 4;
-        StatusText.FontSize = on ? 15 : 12;
-        StatusText.Foreground = on ? Brushes.White : new SolidColorBrush(Color.Parse("#A1A1A6"));
-        Grid.SetRow(ExportBorder, on ? 1 : 5);
-        ExportBorder.VerticalAlignment = on ? Avalonia.Layout.VerticalAlignment.Center : Avalonia.Layout.VerticalAlignment.Stretch;
-        ExportBorder.Padding = on ? new Thickness(24, 28) : new Thickness(5);
-        if (on)
-            RangeBorder.IsVisible = false;
-        else
-            UpdateRangePanel();
+        OpenFolderButton.IsVisible = false;
+        StatusText.Text = "";
+        Ring.Reset();
+        RingText.Text = "";
+        CancelButton.IsVisible = true;
+
+        var format = options.Format switch { RecordFormat.WebM => "WebM", RecordFormat.Gif => "GIF", _ => "MP4" };
+        ExportLabel.Text = options.MaxHeight > 0 ? $"Exportando {format} · {options.MaxHeight}p" : $"Exportando {format}";
+
+        ExportOverlay.IsVisible = true;
+        ExportOverlay.Opacity = 1;
+    }
+
+    private async Task HideExportOverlayAsync()
+    {
+        ExportOverlay.Opacity = 0;
+        await Task.Delay(160); // deixa o fade terminar
+        if (_export is null)
+            ExportOverlay.IsVisible = false;
     }
 
     // ───────────── Teclado ─────────────
@@ -977,6 +1082,15 @@ public partial class VideoEditorWindow : ChromeWindow
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+
+        // Exportando: o editor fica bloqueado; Esc cancela
+        if (ExportOverlay.IsVisible)
+        {
+            if (e.Key == Key.Escape)
+                _export?.Cancel();
+            e.Handled = true;
+            return;
+        }
 
         // Digitando em um campo (texto, números): as teclas são dele
         if (FocusManager?.GetFocusedElement() is TextBox)

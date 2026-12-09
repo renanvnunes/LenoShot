@@ -7,6 +7,37 @@
                 Title="Editar vídeo"
                 Width="1100" Height="780" MinWidth="980" MinHeight="620"
                 WindowStartupLocation="CenterScreen">
+  <c:ChromeWindow.Styles>
+    <Style Selector="Button.pill.danger">
+      <Setter Property="Background" Value="#E5484D" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.pill.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#EC6A6E" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#8E8E93" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.link /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Foreground" Duration="0:0:0.12" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#1AFFFFFF" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+  </c:ChromeWindow.Styles>
+
   <c:ChromeWindow.TitleBarContent>
     <Border Background="#1D1D20" CornerRadius="6" Padding="8,3">
       <TextBlock x:Name="InfoText" FontSize="11.5" Foreground="#A1A1A6" />
@@ -121,7 +152,7 @@
 
     <!-- Exportar -->
     <Border Grid.Row="5" x:Name="ExportBorder" Classes="toolbar" Margin="0,8,0,0" HorizontalAlignment="Stretch">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
         <StackPanel Orientation="Horizontal" Spacing="8" x:Name="ExportOptions">
           <TextBlock Text="Salvar como" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="#C7C7CC" FontSize="13" />
           <ComboBox Classes="pill" x:Name="FormatCombo" SelectedIndex="0">
@@ -142,14 +173,32 @@
           </ComboBox>
           <CheckBox x:Name="MuteCheck" Content="Sem áudio" VerticalAlignment="Center" FontSize="12" Foreground="#C7C7CC" />
         </StackPanel>
-        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center" Spacing="3">
-          <TextBlock x:Name="StatusText" FontSize="12" Foreground="#A1A1A6" TextTrimming="CharacterEllipsis" />
-          <ProgressBar x:Name="Progress" Minimum="0" Maximum="1" Height="4" IsVisible="False" />
-        </StackPanel>
+        <TextBlock Grid.Column="1" Margin="14,0" VerticalAlignment="Center" x:Name="StatusText" FontSize="12"
+                   Foreground="#A1A1A6" TextTrimming="CharacterEllipsis" />
         <Button Grid.Column="2" Classes="pill" x:Name="OpenFolderButton" Content="Abrir pasta" IsVisible="False" Margin="0,0,6,0" />
-        <Button Grid.Column="2" Classes="pill" x:Name="CancelButton" Content="Cancelar" IsVisible="False" Margin="0,0,6,0" />
-        <Button Grid.Column="3" Classes="pill primary" x:Name="ExportButton" Content="Exportar vídeo" />
+        <Button Grid.Column="3" Classes="pill" x:Name="DiscardButton" Content="Descartar" IsVisible="False" Margin="0,0,6,0"
+                ToolTip.Tip="Fecha o editor e apaga o vídeo gravado (clique duas vezes para confirmar)" />
+        <Button Grid.Column="4" Classes="pill primary" x:Name="ExportButton" Content="Exportar vídeo" />
       </Grid>
+    </Border>
+
+    <!-- Exportando: cobre o editor (sem mudar o layout) com um anel de andamento -->
+    <Border Grid.Row="0" Grid.RowSpan="6" x:Name="ExportOverlay" IsVisible="False" Opacity="0"
+            Background="#C70E0E10" CornerRadius="8" Margin="-4,-4,-4,-4">
+      <Border.Transitions>
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
+        </Transitions>
+      </Border.Transitions>
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14">
+        <Grid Width="96" Height="96" HorizontalAlignment="Center">
+          <ve:ExportRing x:Name="Ring" />
+          <TextBlock x:Name="RingText" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     FontSize="20" FontWeight="SemiBold" Foreground="White" />
+        </Grid>
+        <TextBlock x:Name="ExportLabel" HorizontalAlignment="Center" FontSize="12" Foreground="#A1A1A6" />
+        <Button Classes="link" x:Name="CancelButton" Content="Cancelar" HorizontalAlignment="Center" />
+      </StackPanel>
     </Border>
   </Grid>
 </c:ChromeWindow>

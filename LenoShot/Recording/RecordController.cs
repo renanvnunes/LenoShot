@@ -644,7 +644,7 @@ public sealed class RecordController
             SystemIntegration.Notify("Gravação salva", file, revealPath: file);
 
         if (file is not null && AppSettings.Current.EditAfterRecording)
-            _ = LenoShot.VideoEditor.VideoEditorLauncher.OpenAsync(file);
+            _ = LenoShot.VideoEditor.VideoEditorLauncher.OpenAsync(file, fromRecording: true);
 
         _recorder = null;
         _busy = false;

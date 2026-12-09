@@ -20,7 +20,7 @@ public sealed class TrimBar : Control
     private const double RowHeight = 11;
     private const int MaxRows = 6;
 
-    private enum Drag { None, Start, End, Seek, AnnStart, AnnEnd, AnnMove, Range, RangeStart, RangeEnd }
+    private enum Drag { None, Start, End, Seek, AnnStart, AnnEnd, AnnMove, Range, RangeStart, RangeEnd, SpeedMove, SpeedStart, SpeedEnd }
     private Drag _drag;
     private VideoAnnotation? _dragAnn;
     private double _dragGrab;
@@ -29,6 +29,19 @@ public sealed class TrimBar : Control
     private double _rangeAnchor;
     private double _pressX;
     private bool _rangeMoved;
+    private SpeedRun _speedRun;
+    private double _speedGrab;
+    private bool _speedMoved;
+    private readonly Cursor _hand = new(StandardCursorType.Hand);
+    private readonly Cursor _cross = new(StandardCursorType.Cross);
+    private readonly Cursor _move = new(StandardCursorType.SizeAll);
+    private readonly Cursor _resize = new(StandardCursorType.SizeWestEast);
+
+    /// <summary>Trecho contínuo com a mesma velocidade (pode juntar várias divisões).</summary>
+    public readonly record struct SpeedRun(double Start, double End, double Speed);
+
+    /// <summary>Trecho de velocidade sendo movido/redimensionado: de onde veio e para onde vai.</summary>
+    public sealed record SpeedEdit(SpeedRun From, double Start, double End);
 
     public double Duration { get; set; } = 1;
     public double Start { get; private set; }
@@ -54,10 +67,28 @@ public sealed class TrimBar : Control
     }
 
     /// <summary>Modo "selecionar trecho": arrastar na faixa marca um trecho em vez de só mover a posição.</summary>
-    public bool RangeMode { get; set; }
+    public bool RangeMode
+    {
+        get => _rangeMode;
+        set
+        {
+            _rangeMode = value;
+            Cursor = value ? _cross : _hand;
+        }
+    }
+    private bool _rangeMode;
     public double? RangeStart { get; private set; }
     public double? RangeEnd { get; private set; }
     public bool HasRange => RangeStart is not null && RangeEnd is not null;
+
+    /// <summary>Seleciona um trecho por código (ex.: ao clicar num trecho de velocidade).</summary>
+    public void SelectRange(double start, double end)
+    {
+        RangeStart = start;
+        RangeEnd = end;
+        InvalidateVisual();
+        RangeChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     public void ClearRange()
     {
@@ -80,10 +111,93 @@ public sealed class TrimBar : Control
     /// <summary>O usuário escolheu um instante arrastando ou clicando na faixa.</summary>
     public event EventHandler? Seeked;
 
+    /// <summary>Começou a arrastar um trecho de velocidade (rótulo/faixa move, bordas mudam a duração).</summary>
+    public event EventHandler<SpeedRun>? SpeedEditStarted;
+    /// <summary>O trecho de velocidade foi para uma nova posição/duração (durante o arraste).</summary>
+    public event EventHandler<SpeedEdit>? SpeedEdited;
+    /// <summary>Soltou o trecho de velocidade; true se mudou algo (false = só clicou).</summary>
+    public event EventHandler<bool>? SpeedEditCompleted;
+
     public TrimBar()
     {
         Height = 50;
-        Cursor = new Cursor(StandardCursorType.Hand);
+        Cursor = _hand;
+    }
+
+    /// <summary>Trechos contínuos com velocidade diferente de 1× (removidos ficam de fora).</summary>
+    public List<SpeedRun> SpeedRuns()
+    {
+        var runs = new List<SpeedRun>();
+        SpeedRun? open = null;
+        foreach (var sg in Segments)
+        {
+            if (sg.Removed || Math.Abs(sg.Speed - 1) < 0.001)
+            {
+                if (open is { } o) runs.Add(o);
+                open = null;
+                continue;
+            }
+            if (open is { } cur && Math.Abs(cur.Speed - sg.Speed) < 0.001 && Math.Abs(cur.End - sg.Start) < 0.001)
+                open = cur with { End = sg.End };
+            else
+            {
+                if (open is { } o) runs.Add(o);
+                open = new SpeedRun(sg.Start, sg.End, sg.Speed);
+            }
+        }
+        if (open is { } last) runs.Add(last);
+        return runs;
+    }
+
+    private static Color SpeedTone(double speed) => speed > 1 ? Color.Parse("#FF9F0A") : Color.Parse("#0A84FF");
+
+    private static FormattedText SpeedLabel(double speed) =>
+        new($"{speed.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture)}×",
+            System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 12, Brushes.Black);
+
+    /// <summary>Rótulo "2×" do trecho (null quando o trecho é estreito demais para ele).</summary>
+    private Rect? SpeedPill(SpeedRun run, FormattedText label)
+    {
+        var sx = X(run.Start);
+        var sw = Math.Max(2, X(run.End) - sx);
+        return sw > 26 ? new Rect(sx + 3, TrackY + 3, label.Width + 10, label.Height + 2) : null;
+    }
+
+    /// <summary>O que há sob o ponteiro num trecho de velocidade: rótulo/faixa (mover) ou bordas (duração).</summary>
+    private (Drag Kind, SpeedRun Run)? HitSpeed(Point pos)
+    {
+        if (pos.Y < TrackY - 3 || pos.Y > TrackY + TrackH + 3)
+            return null;
+        var x = pos.X;
+        var runs = SpeedRuns();
+
+        // Bordas: a mais próxima ganha; na divisa entre dois trechos, vale o lado do ponteiro.
+        // As alças de corte (início/fim da exportação) têm prioridade.
+        var nearTrim = Math.Min(Math.Abs(x - X(Start)), Math.Abs(x - X(End))) <= HandleWidth / 2 + 1;
+        (Drag Kind, SpeedRun Run)? edge = null;
+        var best = 6.0;
+        foreach (var run in runs)
+        {
+            var ds = Math.Abs(x - X(run.Start));
+            var de = Math.Abs(x - X(run.End));
+            if (ds < best || (ds == best && x >= X(run.Start))) { best = ds; edge = (Drag.SpeedStart, run); }
+            if (de < best || (de == best && x <= X(run.End))) { best = de; edge = (Drag.SpeedEnd, run); }
+        }
+        if (edge is not null && !nearTrim)
+            return edge;
+
+        foreach (var run in runs)
+        {
+            var sx = X(run.Start);
+            var ex = X(run.End);
+            if (x < sx || x > ex)
+                continue;
+            var onStrip = pos.Y >= TrackY + TrackH - 9;
+            var onPill = SpeedPill(run, SpeedLabel(run.Speed)) is { } pill && pill.Inflate(2).Contains(pos);
+            if (onStrip || onPill)
+                return (Drag.SpeedMove, run);
+        }
+        return null;
     }
 
     /// <summary>Ajusta a altura ao número de anotações (uma linha para cada, até o limite).</summary>
@@ -164,21 +278,21 @@ public sealed class TrimBar : Control
                 }
             }
         }
-        // Trechos com velocidade própria: faixa colorida forte (laranja = mais rápido, azul = mais lento)
-        foreach (var sg in Segments)
+        // Trechos com velocidade própria: faixa colorida forte (laranja = mais rápido, azul = mais lento).
+        // O rótulo e a faixa de baixo arrastam o trecho; as bordas mudam a duração.
+        foreach (var run in SpeedRuns())
         {
-            if (sg.Removed || Math.Abs(sg.Speed - 1) < 0.001)
-                continue;
-            var sx = X(sg.Start);
-            var sw = Math.Max(2, X(sg.End) - sx);
-            var tone = sg.Speed > 1 ? Color.Parse("#FF9F0A") : Color.Parse("#0A84FF");
+            var sx = X(run.Start);
+            var sw = Math.Max(2, X(run.End) - sx);
+            var tone = SpeedTone(run.Speed);
             context.DrawRectangle(new SolidColorBrush(Color.FromArgb(120, tone.R, tone.G, tone.B)), null, new Rect(sx, track.Y, sw, TrackH));
             context.DrawRectangle(new SolidColorBrush(tone), null, new Rect(sx, track.Bottom - 5, sw, 5));
-            if (sw > 26)
+            // Bordas: alças finas para indicar que dá para puxar
+            foreach (var hx in new[] { sx, sx + sw - 2 })
+                context.DrawRectangle(new SolidColorBrush(tone), null, new Rect(hx, track.Y, 2, TrackH));
+            var label = SpeedLabel(run.Speed);
+            if (SpeedPill(run, label) is { } pill)
             {
-                var label = new FormattedText($"{sg.Speed.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture)}×",
-                    System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 12, Brushes.Black);
-                var pill = new Rect(sx + 3, track.Y + 3, label.Width + 10, label.Height + 2);
                 context.DrawRectangle(new SolidColorBrush(tone), null, pill, 4, 4);
                 context.DrawText(label, new Point(pill.X + 5, pill.Y + 1));
             }
@@ -246,6 +360,20 @@ public sealed class TrimBar : Control
             return;
         }
 
+        // Trechos de velocidade: rótulo/faixa movem, bordas mudam a duração
+        if (HitSpeed(pos) is { } hit)
+        {
+            _drag = hit.Kind;
+            _speedRun = hit.Run;
+            _speedGrab = T(x) - hit.Run.Start;
+            _speedMoved = false;
+            _pressX = x;
+            e.Pointer.Capture(this);
+            SpeedEditStarted?.Invoke(this, hit.Run);
+            SelectRange(hit.Run.Start, hit.Run.End);
+            return;
+        }
+
         if (RangeMode)
         {
             // Alças do trecho já marcado: ajustam; no resto da faixa, arrastar marca um trecho novo
@@ -276,13 +404,28 @@ public sealed class TrimBar : Control
     {
         base.OnPointerMoved(e);
         if (_drag != Drag.None)
+        {
             Apply(e.GetPosition(this).X);
+            return;
+        }
+
+        // Cursor conforme o que está sob o ponteiro
+        var hit = HitSpeed(e.GetPosition(this));
+        var cursor = hit?.Kind switch
+        {
+            Drag.SpeedMove => _move,
+            Drag.SpeedStart or Drag.SpeedEnd => _resize,
+            _ => RangeMode ? _cross : _hand,
+        };
+        if (!ReferenceEquals(Cursor, cursor))
+            Cursor = cursor;
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
         var wasAnnotation = _drag is Drag.AnnStart or Drag.AnnEnd or Drag.AnnMove;
+        var wasSpeed = _drag is Drag.SpeedMove or Drag.SpeedStart or Drag.SpeedEnd;
         if (_drag == Drag.Range && !_rangeMoved)
         {
             // Clique sem arrastar: só vai até o ponto
@@ -295,6 +438,8 @@ public sealed class TrimBar : Control
         e.Pointer.Capture(null);
         if (wasAnnotation)
             EditCompleted?.Invoke(this, EventArgs.Empty);
+        if (wasSpeed)
+            SpeedEditCompleted?.Invoke(this, _speedMoved);
     }
 
     private void Apply(double x)
@@ -351,6 +496,33 @@ public sealed class TrimBar : Control
                 InvalidateVisual();
                 RangeChanged?.Invoke(this, EventArgs.Empty);
                 break;
+            case Drag.SpeedMove or Drag.SpeedStart or Drag.SpeedEnd:
+            {
+                if (!_speedMoved && Math.Abs(x - _pressX) < 3)
+                    break;
+                _speedMoved = true;
+                var run = _speedRun;
+                double ns, ne;
+                if (_drag == Drag.SpeedMove)
+                {
+                    var length = run.End - run.Start;
+                    ns = Math.Clamp(t - _speedGrab, 0, Math.Max(0, Duration - length));
+                    ne = ns + length;
+                }
+                else if (_drag == Drag.SpeedStart)
+                {
+                    ns = Math.Clamp(t, 0, run.End - 0.1);
+                    ne = run.End;
+                }
+                else
+                {
+                    ns = run.Start;
+                    ne = Math.Clamp(t, run.Start + 0.1, Duration);
+                }
+                SpeedEdited?.Invoke(this, new SpeedEdit(run, ns, ne));
+                SelectRange(ns, ne);
+                break;
+            }
             case Drag.Seek:
                 Position = t;
                 InvalidateVisual();

@@ -5,8 +5,11 @@ namespace LenoShot.VideoEditor;
 
 public static class VideoEditorLauncher
 {
-    /// <summary>Lê o vídeo e abre o editor; avisa se o ffmpeg não existe ou o arquivo não é um vídeo.</summary>
-    public static async Task OpenAsync(string path)
+    /// <summary>
+    /// Lê o vídeo e abre o editor; avisa se o ffmpeg não existe ou o arquivo não é um vídeo.
+    /// <paramref name="fromRecording"/>: acabou de ser gravado, então o editor oferece descartá-lo.
+    /// </summary>
+    public static async Task OpenAsync(string path, bool fromRecording = false)
     {
         if (!File.Exists(path))
         {
@@ -26,6 +29,6 @@ public static class VideoEditorLauncher
             return;
         }
 
-        new VideoEditorWindow(path, info).Show();
+        new VideoEditorWindow(path, info, fromRecording).Show();
     }
 }
