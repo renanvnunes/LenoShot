@@ -96,8 +96,10 @@ public static class FileManagerIntegration
         // (submenu "Scripts"). Só um dos dois, para não duplicar.
         if (HasNautilusPython())
         {
-            Write(NautilusExtension, NautilusExtensionSource(launcher));
+            var changed = Write(NautilusExtension, NautilusExtensionSource(launcher));
             DeleteDirectory(NautilusScripts);
+            if (changed)
+                AskRestartNautilus();
         }
         else if (HasProgram("nautilus"))
         {
@@ -263,12 +265,31 @@ public static class FileManagerIntegration
     private static string Quote(string s) => "'" + s.Replace("'", "'\\''") + "'";
 
     /// <summary>Grava só se mudou (evita reescrever a cada início e acordar os gerenciadores à toa).</summary>
-    private static void Write(string path, string content)
+    private static bool Write(string path, string content)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         if (File.Exists(path) && File.ReadAllText(path) == content)
-            return;
+            return false;
         File.WriteAllText(path, content);
+        return true;
+    }
+
+    /// <summary>
+    /// O Nautilus só carrega extensões ao iniciar: se ele já está aberto, oferece reiniciá-lo
+    /// para o menu aparecer (ele volta sozinho na próxima vez que o usuário abrir uma pasta).
+    /// </summary>
+    private static void AskRestartNautilus()
+    {
+        if (System.Diagnostics.Process.GetProcessesByName("nautilus").Length == 0)
+            return;
+        Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+        {
+            if (await LenoShot.Controls.ConfirmWindow.AskAsync("Menu do botão direito",
+                    "Para o menu do LenoShot aparecer ao clicar com o botão direito em imagens, o Nautilus " +
+                    "precisa ser reiniciado. As janelas de pastas abertas serão fechadas.",
+                    "Reiniciar o Nautilus"))
+                _ = SystemIntegration.Run("nautilus", ["-q"]);
+        });
     }
 
     private static void WriteExecutable(string path, string content)

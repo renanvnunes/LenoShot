@@ -27,7 +27,7 @@ A barra de ferramentas traz as anotações, as cores, desfazer, captura com rola
 - **Copiar como Base64** pelo botão direito: copia a imagem como data URI (`data:image/png;base64,…`), pronta para HTML e CSS.
 - **Fica na bandeja** do sistema, pronto para o atalho; pode iniciar junto com a sessão.
 
-O menu do botão direito aparece no Nautilus (submenu "LenoShot"; com o pacote `python3-nautilus`, ou em "Scripts" sem ele), no Nemo, no Dolphin e no Explorer do Windows (no Windows 11, em "Mostrar mais opções"). Em qualquer gerenciador, o LenoShot também aparece em "Abrir com". Dá para desligar em Configurações → Imagens.
+O menu do botão direito aparece no Nautilus (submenu "LenoShot"; com o pacote `python3-nautilus`, ou em "Scripts" sem ele; na primeira vez o app pergunta se pode reiniciar o Nautilus), no Nemo, no Dolphin e no Explorer do Windows (no Windows 11, em "Mostrar mais opções"). Em qualquer gerenciador, o LenoShot também aparece em "Abrir com". Dá para desligar em Configurações → Imagens.
 
 ## Configurações
 

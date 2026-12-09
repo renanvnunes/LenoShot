@@ -68,8 +68,8 @@ Version: $VERSION
 Architecture: $ARCH
 Maintainer: Renan Nunes <renan@lenoshot.invalid>
 Installed-Size: $SIZE_KB
-Depends: ffmpeg, pulseaudio-utils, libc6, libx11-6, libxtst6, libxinerama1, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libfontconfig1, zlib1g
-Recommends: libnotify-bin, libglib2.0-bin, tesseract-ocr, tesseract-ocr-por, python3-nautilus
+Depends: ffmpeg, pulseaudio-utils, libc6, libx11-6, libxtst6, libxinerama1, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libfontconfig1, zlib1g, python3-nautilus
+Recommends: libnotify-bin, libglib2.0-bin, tesseract-ocr, tesseract-ocr-por
 Section: graphics
 Priority: optional
 Homepage: https://github.com
