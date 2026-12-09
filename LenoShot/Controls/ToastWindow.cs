@@ -55,7 +55,7 @@ public sealed class ToastWindow : FloatingWindow
                 new TextBlock
                 {
                     Text = title, FontSize = 13.5, FontWeight = FontWeight.SemiBold,
-                    Foreground = SolidColorBrush.Parse("#F5F5F7"),
+                    Foreground = SolidColorBrush.Parse("#E3E3E8"),
                 },
                 new TextBlock
                 {

@@ -152,7 +152,7 @@ public sealed class ConvertMenuWindow : FloatingWindow
         private static readonly IBrush Slice = new SolidColorBrush(Color.Parse("#26262A"));
         private static readonly IBrush SliceDisabled = new SolidColorBrush(Color.Parse("#1F1F22"));
         private static readonly IBrush Muted = new SolidColorBrush(Color.Parse("#5A5A60"));
-        private static readonly IBrush Text = new SolidColorBrush(Color.Parse("#F5F5F7"));
+        private static readonly IBrush Text = new SolidColorBrush(Color.Parse("#E3E3E8"));
         private static readonly IBrush SubText = new SolidColorBrush(Color.Parse("#A1A1A6"));
 
         private int _hover = -1;

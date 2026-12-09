@@ -13,7 +13,7 @@
     <FluentTheme>
       <FluentTheme.Palettes>
         <!-- Cor inicial; a escolhida pelo usuário é aplicada pelo AccentTheme -->
-        <ColorPaletteResources x:Key="Dark" Accent="#6E7BFF" />
+        <ColorPaletteResources x:Key="Dark" Accent="#6E7BFF" BaseHigh="#E3E3E8" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <StyleInclude Source="avares://LenoShot/Styles/Theme.axaml" />

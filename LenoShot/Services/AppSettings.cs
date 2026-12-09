@@ -90,6 +90,13 @@ public sealed class AppSettings
     /// <summary>Itens do LenoShot no menu do botão direito do gerenciador de arquivos (editar, converter, Base64).</summary>
     public bool FileManagerIntegration { get; set; } = true;
 
+    /// <summary>Arredondamento dos cantos (px) e intensidade (0–100) da sombra; lembram o último ajuste (a sombra em si começa sempre desligada).</summary>
+    public int ShadowRadius { get; set; } = 10;
+    public int ShadowIntensity { get; set; } = 60;
+
+    /// <summary>Formato da cor copiada pelo conta-gotas: 0 = HEX, 1 = RGB, 2 = HSL.</summary>
+    public int ColorFormat { get; set; }
+
     // ───────────── Persistência ─────────────
 
     private static readonly string FilePath = Path.Combine(

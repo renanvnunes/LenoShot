@@ -11,7 +11,7 @@
     <Style Selector="TextBlock.h1">
       <Setter Property="FontSize" Value="20" />
       <Setter Property="FontWeight" Value="Normal" />
-      <Setter Property="Foreground" Value="#F5F5F7" />
+      <Setter Property="Foreground" Value="#E3E3E8" />
     </Style>
     <Style Selector="TextBlock.subtitle">
       <Setter Property="FontSize" Value="12.5" />
@@ -35,7 +35,7 @@
     </Style>
     <Style Selector="TextBlock.label">
       <Setter Property="FontSize" Value="13.5" />
-      <Setter Property="Foreground" Value="#F5F5F7" />
+      <Setter Property="Foreground" Value="#E3E3E8" />
     </Style>
     <Style Selector="TextBlock.hint">
       <Setter Property="FontSize" Value="11.5" />
@@ -54,13 +54,13 @@
       <Setter Property="Padding" Value="12,5" />
       <Setter Property="FontSize" Value="13" />
       <Setter Property="Background" Value="#26262A" />
-      <Setter Property="Foreground" Value="#F5F5F7" />
+      <Setter Property="Foreground" Value="#E3E3E8" />
       <Setter Property="MinWidth" Value="90" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.pill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#303035" />
-      <Setter Property="Foreground" Value="#F5F5F7" />
+      <Setter Property="Foreground" Value="#E3E3E8" />
     </Style>
     <Style Selector="Button.pill.recording">
       <Setter Property="Background" Value="{DynamicResource Accent}" />

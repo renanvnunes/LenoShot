@@ -48,6 +48,7 @@ public partial class OverlayWindow : Window
         Selection.SelectionCompleted += (_, _) => ShowToolbar();
 
         Toolbar.Attach(Selection);
+        Toolbar.PreviewSource = () => Selection.RenderSelection();
         Toolbar.ShowScrollButton = true;
         Toolbar.SaveRequested += async (_, _) => await SaveAsync();
         Toolbar.CopyRequested += async (_, _) => await CopyAsync();
@@ -55,6 +56,7 @@ public partial class OverlayWindow : Window
         Toolbar.ScrollCaptureRequested += (_, _) => StartScrollCapture();
         Toolbar.RecordRequested += (_, _) => StartRecord();
         Toolbar.OcrRequested += (_, _) => StartOcr();
+        Toolbar.PinRequested += (_, _) => PinSelection();
 
         // Se a janela for fechada por fora (ex.: gerenciador de janelas), encerra a sessão toda
         Closed += (_, _) => _session.End();
@@ -148,6 +150,20 @@ public partial class OverlayWindow : Window
         OcrWindow.Open(new TesseractOcrEngine(), image);
     }
 
+    /// <summary>Fixa a área (com as marcações) numa janela flutuante, no mesmo lugar da tela.</summary>
+    private void PinSelection()
+    {
+        if (Selection.SelectionInPixels is not { } px)
+            return;
+        var bitmap = Selection.RenderSelection();
+        if (bitmap is null)
+            return;
+
+        var global = new PixelRect(px.X + _screenBounds.X, px.Y + _screenBounds.Y, px.Width, px.Height);
+        _session.End();
+        new PinWindow(bitmap, global, _scaling).Pin();
+    }
+
     private void StartRecord()
     {
         if (Selection.SelectionInPixels is not { } px)
@@ -203,7 +219,7 @@ public partial class OverlayWindow : Window
         if (bitmap is null)
             return;
 
-        await CaptureOutput.CopyAsync(this, bitmap);
+        await CaptureOutput.CopyAsync(this, bitmap, Toolbar.Shadow);
         _session.End();
     }
 
@@ -213,7 +229,7 @@ public partial class OverlayWindow : Window
         if (bitmap is null)
             return;
 
-        await CaptureOutput.SaveAsync(bitmap);
+        await CaptureOutput.SaveAsync(bitmap, Toolbar.Shadow);
         _session.End();
     }
 }

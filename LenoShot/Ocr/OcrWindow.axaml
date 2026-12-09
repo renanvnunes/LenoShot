@@ -20,12 +20,12 @@
       <Setter Property="Background" Value="Transparent" />
     </Style>
   </c:ChromeWindow.Styles>
-  <Grid RowDefinitions="*,Auto" Margin="20,4,20,18">
+  <Grid RowDefinitions="*,Auto,Auto" Margin="20,4,20,18">
     <Border Background="#141416" CornerRadius="12" Padding="4">
       <Grid>
         <TextBox x:Name="ResultBox" AcceptsReturn="True" TextWrapping="Wrap" FontSize="14"
                  Background="Transparent" BorderThickness="0" Padding="12,10"
-                 Foreground="#F5F5F7" IsVisible="False" />
+                 Foreground="#E3E3E8" IsVisible="False" />
         <StackPanel x:Name="StatusPanel" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
           <ProgressBar x:Name="Spinner" IsIndeterminate="True" Width="160" Height="4" />
           <TextBlock x:Name="StatusText" Text="Extraindo texto…" FontSize="13" Foreground="#8E8E93"
@@ -33,7 +33,17 @@
         </StackPanel>
       </Grid>
     </Border>
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,14,0,0">
+    <WrapPanel x:Name="CleanPanel" Grid.Row="1" Margin="0,10,0,0" IsVisible="False">
+      <Button x:Name="DigitsButton" Classes="pill" Content="Só números" MinWidth="0" Margin="0,0,6,6"
+              ToolTip.Tip="Remove tudo que não é dígito (CPF, CNPJ, telefone…)" />
+      <Button x:Name="OneLineButton" Classes="pill" Content="Uma linha" MinWidth="0" Margin="0,0,6,6"
+              ToolTip.Tip="Junta as quebras de linha em espaços" />
+      <Button x:Name="OriginalButton" Classes="pill" Content="Original" MinWidth="0" Margin="0,0,6,6"
+              ToolTip.Tip="Volta ao texto extraído, desfazendo as edições" />
+      <Button x:Name="UpperButton" Classes="pill" Content="MAIÚSCULAS" MinWidth="0" Margin="0,0,6,6" />
+      <Button x:Name="LowerButton" Classes="pill" Content="minúsculas" MinWidth="0" Margin="0,0,6,6" />
+    </WrapPanel>
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Margin="0,4,0,0">
       <TextBlock x:Name="CountText" FontSize="12" Foreground="#8E8E93" VerticalAlignment="Center" />
       <Button x:Name="CloseButton" Grid.Column="1" Classes="pill" Content="Fechar" MinWidth="0" Margin="0,0,8,0" />
       <Button x:Name="CopyButton" Grid.Column="2" Classes="pill primary" Content="Copiar texto" MinWidth="0" IsEnabled="False" />

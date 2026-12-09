@@ -21,7 +21,7 @@
     </Setter>
     <Style Selector="^:pointerover">
       <Setter Property="Background" Value="#1D1D20" />
-      <Setter Property="Foreground" Value="#F5F5F7" />
+      <Setter Property="Foreground" Value="#E3E3E8" />
     </Style>
     <Style Selector="^:pressed">
       <Setter Property="Background" Value="#26262A" />
@@ -29,7 +29,7 @@
   </ControlTheme>
 
   <ControlTheme x:Key="ChromeWindowTheme" TargetType="c:ChromeWindow">
-    <Setter Property="Foreground" Value="#F5F5F7" />
+    <Setter Property="Foreground" Value="#E3E3E8" />
     <!-- Tipografia fina, estilo macOS: texto em Light, títulos em Medium -->
     <Setter Property="FontWeight" Value="Light" />
     <Setter Property="FontSize" Value="13" />

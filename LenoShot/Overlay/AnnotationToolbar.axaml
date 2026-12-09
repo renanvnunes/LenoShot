@@ -70,6 +70,12 @@
       <Button Classes="tool" x:Name="OcrButton" ToolTip.Tip="Extrair texto da área  (X)">
         <local:LineIcon Data="M4 8 V4 H8 M16 4 H20 V8 M20 16 V20 H16 M8 20 H4 V16 M8 9 H16 M12 9 V16" />
       </Button>
+      <Button Classes="tool" x:Name="PinButton" ToolTip.Tip="Fixar na tela  (F)">
+        <local:LineIcon Data="M9 4 H15 L14 10 L18 14 H6 L10 10 Z M12 14 V21" />
+      </Button>
+      <Button Classes="tool" x:Name="ShadowButton" ToolTip.Tip="Sombra e cantos arredondados">
+        <local:LineIcon Data="M5 4 H15 V14 H5 Z M9 18 H19 V8" />
+      </Button>
       <Button Classes="tool" x:Name="RecordButton" ToolTip.Tip="Gravar vídeo da área  (V)">
         <local:LineIcon Data="M3 7 H15 V17 H3 Z M15 11 L21 7 V17 L15 13" />
       </Button>

@@ -264,7 +264,7 @@ public partial class SettingsWindow : ChromeWindow
                 Padding = new Thickness(7, 2),
                 Margin = new Thickness(0, 4, 10, 4),
                 HorizontalAlignment = HorizontalAlignment.Left,
-                Child = new TextBlock { Text = keys, FontSize = 11.5, FontWeight = FontWeight.Light, Foreground = SolidColorBrush.Parse("#F5F5F7") },
+                Child = new TextBlock { Text = keys, FontSize = 11.5, FontWeight = FontWeight.Light, Foreground = SolidColorBrush.Parse("#E3E3E8") },
             };
             var label = new TextBlock
             {

@@ -11,7 +11,7 @@
     <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
       <Ellipse x:Name="Pulse" Width="9" Height="9" Fill="#FF453A" VerticalAlignment="Center" Margin="0,0,10,0" />
       <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-        <TextBlock x:Name="StatusText" Text="Pronto para gravar" FontSize="13" FontWeight="Light" Foreground="#F5F5F7" />
+        <TextBlock x:Name="StatusText" Text="Pronto para gravar" FontSize="13" FontWeight="Light" Foreground="#E3E3E8" />
         <TextBlock x:Name="DetailText" FontSize="11" Foreground="#8E8E93" />
       </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0">
@@ -37,7 +37,7 @@
                   </StackPanel>
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="Espessura da borda" FontSize="11" Foreground="#8E8E93" />
-                    <TextBlock x:Name="CameraBorderText" Grid.Column="1" Text="3 px" FontSize="11" Foreground="#F5F5F7" />
+                    <TextBlock x:Name="CameraBorderText" Grid.Column="1" Text="3 px" FontSize="11" Foreground="#E3E3E8" />
                   </Grid>
                   <Slider x:Name="CameraBorderSlider" Minimum="0" Maximum="12" Value="3" TickFrequency="1" IsSnapToTickEnabled="True" />
                 </StackPanel>
@@ -63,7 +63,7 @@
                   <ComboBox x:Name="MicCombo" HorizontalAlignment="Stretch" />
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="Volume" FontSize="11" Foreground="#8E8E93" />
-                    <TextBlock x:Name="MicVolumeText" Grid.Column="1" Text="100%" FontSize="11" Foreground="#F5F5F7" />
+                    <TextBlock x:Name="MicVolumeText" Grid.Column="1" Text="100%" FontSize="11" Foreground="#E3E3E8" />
                   </Grid>
                   <Slider x:Name="MicVolumeSlider" Minimum="0" Maximum="200" Value="100" TickFrequency="10" IsSnapToTickEnabled="True" />
                 </StackPanel>

@@ -11,6 +11,7 @@ namespace LenoShot.Ocr;
 public partial class OcrWindow : ChromeWindow
 {
     private readonly CancellationTokenSource _cancel = new();
+    private string _original = "";
 
     public OcrWindow()
     {
@@ -18,6 +19,16 @@ public partial class OcrWindow : ChromeWindow
         Icon = AppIcon.Create();
         CloseButton.Click += (_, _) => Close();
         CopyButton.Click += async (_, _) => await CopyAsync();
+        DigitsButton.Click += (_, _) => Transform(t => new string(t.Where(char.IsDigit).ToArray()));
+        OneLineButton.Click += (_, _) => Transform(t => string.Join(' ', t.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)));
+        OriginalButton.Click += (_, _) =>
+        {
+            ResultBox.Text = _original;
+            ResultBox.Focus();
+            ResultBox.SelectAll();
+        };
+        UpperButton.Click += (_, _) => Transform(t => t.ToUpperInvariant());
+        LowerButton.Click += (_, _) => Transform(t => t.ToLowerInvariant());
         ResultBox.TextChanged += (_, _) => UpdateState();
         Closed += (_, _) =>
         {
@@ -55,6 +66,7 @@ public partial class OcrWindow : ChromeWindow
             {
                 StatusPanel.IsVisible = false;
                 ResultBox.IsVisible = true;
+                _original = result.Text;
                 ResultBox.Text = result.Text;
                 ResultBox.Focus();
                 ResultBox.SelectAll();
@@ -75,7 +87,30 @@ public partial class OcrWindow : ChromeWindow
     {
         var text = ResultBox.IsVisible ? ResultBox.Text : null;
         CopyButton.IsEnabled = !string.IsNullOrEmpty(text);
+        CleanPanel.IsVisible = ResultBox.IsVisible;
+        OriginalButton.IsEnabled = ResultBox.Text != _original;
         CountText.Text = string.IsNullOrEmpty(text) ? "" : $"{text.Length} caracteres";
+    }
+
+    /// <summary>Aplica a limpeza à seleção, ou ao texto inteiro se nada estiver selecionado.</summary>
+    private void Transform(Func<string, string> change)
+    {
+        var text = ResultBox.Text ?? "";
+        var start = Math.Min(ResultBox.SelectionStart, ResultBox.SelectionEnd);
+        var end = Math.Max(ResultBox.SelectionStart, ResultBox.SelectionEnd);
+        if (end > start)
+        {
+            var replaced = change(text[start..end]);
+            ResultBox.Text = text[..start] + replaced + text[end..];
+            ResultBox.SelectionStart = start;
+            ResultBox.SelectionEnd = start + replaced.Length;
+        }
+        else
+        {
+            ResultBox.Text = change(text);
+            ResultBox.SelectAll();
+        }
+        ResultBox.Focus();
     }
 
     private async Task CopyAsync()

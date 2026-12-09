@@ -21,7 +21,7 @@
     </Style>
     <Style Selector="TextBlock.value">
       <Setter Property="FontSize" Value="13" />
-      <Setter Property="Foreground" Value="#F5F5F7" />
+      <Setter Property="Foreground" Value="#E3E3E8" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="HorizontalAlignment" Value="Right" />
     </Style>
@@ -65,7 +65,7 @@
       <!-- Identidade -->
       <StackPanel HorizontalAlignment="Center" Spacing="4" Margin="0,8,0,0">
         <Image x:Name="AppIconImage" Width="88" Height="88" HorizontalAlignment="Center" Margin="0,0,0,10" />
-        <TextBlock Text="LenoShot" FontSize="22" FontWeight="Normal" Foreground="#F5F5F7" HorizontalAlignment="Center" />
+        <TextBlock Text="LenoShot" FontSize="22" FontWeight="Normal" Foreground="#E3E3E8" HorizontalAlignment="Center" />
         <TextBlock x:Name="VersionText" FontSize="13" Foreground="#8E8E93" HorizontalAlignment="Center" />
         <TextBlock Text="Captura de tela minimalista para Linux e Windows" FontSize="13" Foreground="#AEAEB2"
                    HorizontalAlignment="Center" Margin="0,6,0,0" />

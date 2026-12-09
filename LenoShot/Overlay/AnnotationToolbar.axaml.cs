@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
@@ -34,6 +35,7 @@ public partial class AnnotationToolbar : UserControl
     public event EventHandler? ScrollCaptureRequested;
     public event EventHandler? RecordRequested;
     public event EventHandler? OcrRequested;
+    public event EventHandler? PinRequested;
 
     public AnnotationToolbar()
     {
@@ -67,7 +69,98 @@ public partial class AnnotationToolbar : UserControl
         ScrollButton.Click += (_, _) => ScrollCaptureRequested?.Invoke(this, EventArgs.Empty);
         RecordButton.Click += (_, _) => RecordRequested?.Invoke(this, EventArgs.Empty);
         OcrButton.Click += (_, _) => OcrRequested?.Invoke(this, EventArgs.Empty);
+        PinButton.Click += (_, _) => PinRequested?.Invoke(this, EventArgs.Empty);
         ClearButton.Click += (_, _) => _canvas?.ClearAnnotations();
+        SetupShadow();
+    }
+
+    /// <summary>Quem fornece a imagem da seleção atual, para a pré-visualização da sombra.</summary>
+    public Func<Avalonia.Media.Imaging.Bitmap?>? PreviewSource { get; set; }
+
+    private bool _shadowOn;
+    private int _shadowRadius;
+    private int _shadowIntensity;
+
+    /// <summary>Sombra escolhida para esta captura (null = sem sombra).</summary>
+    public ShadowOptions? Shadow => _shadowOn ? new ShadowOptions(_shadowRadius, _shadowIntensity) : null;
+
+    /// <summary>A sombra começa desligada em toda captura; o arredondamento e a intensidade lembram o último ajuste.</summary>
+    private void SetupShadow()
+    {
+        var settings = AppSettings.Current;
+        _shadowOn = false; // sempre começa desligado; só o arredondamento e a intensidade são lembrados
+        _shadowRadius = settings.ShadowRadius;
+        _shadowIntensity = settings.ShadowIntensity;
+        ShadowButton.Classes.Set("selected", _shadowOn);
+
+        var toggle = new ToggleSwitch { IsChecked = _shadowOn, OnContent = null, OffContent = null };
+        var radius = new Slider { Minimum = 0, Maximum = 30, Value = _shadowRadius, Width = 180, TickFrequency = 1, IsSnapToTickEnabled = true };
+        var intensity = new Slider { Minimum = 0, Maximum = 100, Value = _shadowIntensity, Width = 180, TickFrequency = 5, IsSnapToTickEnabled = true };
+
+        void Changed()
+        {
+            _shadowOn = toggle.IsChecked == true;
+            _shadowRadius = (int)Math.Round(radius.Value);
+            _shadowIntensity = (int)Math.Round(intensity.Value);
+            ShadowButton.Classes.Set("selected", _shadowOn);
+            var s = AppSettings.Current;
+            s.ShadowRadius = _shadowRadius;
+            s.ShadowIntensity = _shadowIntensity;
+            s.Save();
+        }
+
+        // Pré-visualização: miniatura da seleção com a moldura, refeita (com pequena espera) a cada ajuste
+        var preview = new Image { Stretch = Stretch.None, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+        var timer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+        Avalonia.Media.Imaging.Bitmap? shown = null;
+        void Refresh()
+        {
+            timer.Stop();
+            using var source = PreviewSource?.Invoke();
+            if (source is null)
+                return;
+            var scale = Math.Min(1.0, Math.Min(260.0 / source.PixelSize.Width, 150.0 / source.PixelSize.Height));
+            var options = _shadowOn ? new ShadowOptions(_shadowRadius, _shadowIntensity) : new ShadowOptions(0, 0);
+            var next = ShadowFrame.Apply(source, options, scale);
+            preview.Source = next;
+            shown?.Dispose();
+            shown = next;
+        }
+        timer.Tick += (_, _) => Refresh();
+
+        toggle.IsCheckedChanged += (_, _) => { Changed(); timer.Stop(); timer.Start(); };
+        radius.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) { Changed(); timer.Stop(); timer.Start(); } };
+        intensity.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) { Changed(); timer.Stop(); timer.Start(); } };
+
+        static TextBlock Label(string text) => new() { Text = text, FontSize = 12, Foreground = Brushes.Gray };
+        var flyout = new Flyout
+        {
+            Placement = Avalonia.Controls.PlacementMode.Top,
+            Content = new StackPanel
+            {
+                Spacing = 6,
+                Children =
+                {
+                    new Border
+                    {
+                        Background = new SolidColorBrush(Color.Parse("#F2F2F5")), CornerRadius = new CornerRadius(8),
+                        Padding = new Thickness(4), MinHeight = 100, Child = preview,
+                    },
+                    new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10, Children = { new TextBlock { Text = "Sombra", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, toggle } },
+                    Label("Cantos arredondados"), radius,
+                    Label("Intensidade da sombra"), intensity,
+                },
+            },
+        };
+        flyout.Opened += (_, _) => Refresh();
+        flyout.Closed += (_, _) =>
+        {
+            timer.Stop();
+            preview.Source = null;
+            shown?.Dispose();
+            shown = null;
+        };
+        ShadowButton.Flyout = flyout;
     }
 
     /// <summary>
@@ -111,7 +204,7 @@ public partial class AnnotationToolbar : UserControl
     public bool ShowScrollButton
     {
         get => ScrollButton.IsVisible;
-        set => ScrollButton.IsVisible = RecordButton.IsVisible = OcrButton.IsVisible = value;
+        set => ScrollButton.IsVisible = RecordButton.IsVisible = OcrButton.IsVisible = PinButton.IsVisible = ShadowButton.IsVisible = value;
     }
 
     /// <summary>Liga a barra a uma área de desenho e aplica as preferências do usuário.</summary>
@@ -257,6 +350,7 @@ public partial class AnnotationToolbar : UserControl
             case >= Key.D1 and <= Key.D6 when !ctrl: SelectColor(Palette[e.Key - Key.D1]); return true;
             case Key.Delete: _canvas.ClearAnnotations(); return true;
             case Key.X when !ctrl && ShowScrollButton: OcrRequested?.Invoke(this, EventArgs.Empty); return true;
+            case Key.F when !ctrl && ShowScrollButton: PinRequested?.Invoke(this, EventArgs.Empty); return true;
             case Key.V when !ctrl && ShowScrollButton: RecordRequested?.Invoke(this, EventArgs.Empty); return true;
             case Key.P when !ctrl: SelectTool(Tool.Pen); return true;
             case Key.L when !ctrl: SelectTool(Tool.Line); return true;

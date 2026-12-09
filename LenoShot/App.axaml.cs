@@ -117,6 +117,12 @@ public partial class App : Application
                 // edit-video CAMINHO: abre o editor de vídeo num arquivo existente
                 _ = LenoShot.VideoEditor.VideoEditorLauncher.OpenAsync(command["edit-video ".Length..].Trim().Trim('"'));
                 break;
+            case "pick-color":
+                StartColorPicker();
+                break;
+            case "history":
+                OpenHistory();
+                break;
             case "settings":
                 OpenSettings();
                 break;
@@ -340,6 +346,49 @@ public partial class App : Application
         _settingsWindow.Activate();
     }
 
+    private LenoShot.ColorPicker.ColorPickerSession? _picker;
+
+    private void StartColorPicker()
+    {
+        if (_picker is not null || _session is not null || _countdown is not null || _scroll is not null || _record is not null)
+            return;
+        if (SystemIntegration.IsUnsupportedWaylandSession)
+        {
+            SystemIntegration.NotifyWaylandUnsupported();
+            return;
+        }
+
+        var picker = LenoShot.ColorPicker.ColorPickerSession.Start();
+        if (picker is null)
+            return;
+        _picker = picker;
+        picker.Ended += (_, _) => _picker = null;
+        picker.Show();
+    }
+
+    /// <summary>Pelo menu da bandeja: espera o menu sumir, senão ele aparece na tela congelada.</summary>
+    private async void StartColorPickerAfterMenuClosed()
+    {
+        await Task.Delay(350);
+        StartColorPicker();
+    }
+
+    private LenoShot.History.HistoryWindow? _historyWindow;
+
+    private void OpenHistory()
+    {
+        if (_historyWindow is not null)
+        {
+            _historyWindow.Activate();
+            return;
+        }
+
+        _historyWindow = new LenoShot.History.HistoryWindow();
+        _historyWindow.Closed += (_, _) => _historyWindow = null;
+        _historyWindow.Show();
+        _historyWindow.Activate();
+    }
+
     private AboutWindow? _aboutWindow;
 
     public void OpenAbout()
@@ -427,6 +476,12 @@ public partial class App : Application
         pasteImageItem.Click += (_, _) => _ = ImageActions.EditFromClipboardAsync();
         var editImageItem = new NativeMenuItem("Editar imagem") { Menu = new NativeMenu { Items = { pickImageItem, pasteImageItem } } };
 
+        var pickColorItem = new NativeMenuItem("Conta-gotas de cor");
+        pickColorItem.Click += (_, _) => StartColorPickerAfterMenuClosed();
+
+        var historyItem = new NativeMenuItem("Histórico de capturas");
+        historyItem.Click += (_, _) => OpenHistory();
+
         var settingsItem = new NativeMenuItem("Configurações…");
         settingsItem.Click += (_, _) => OpenSettings();
 
@@ -440,7 +495,7 @@ public partial class App : Application
         {
             Icon = AppIcon.Create(),
             ToolTipText = "LenoShot",
-            Menu = new NativeMenu { Items = { captureItem, delayItem, new NativeMenuItemSeparator(), recordItem, _zoomItem, _drawItem, _pauseItem, _stopItem, _cancelItem, editVideoItem, new NativeMenuItemSeparator(), editImageItem, new NativeMenuItemSeparator(), settingsItem, aboutItem, new NativeMenuItemSeparator(), quitItem } },
+            Menu = new NativeMenu { Items = { captureItem, delayItem, pickColorItem, new NativeMenuItemSeparator(), recordItem, _zoomItem, _drawItem, _pauseItem, _stopItem, _cancelItem, editVideoItem, new NativeMenuItemSeparator(), editImageItem, historyItem, new NativeMenuItemSeparator(), settingsItem, aboutItem, new NativeMenuItemSeparator(), quitItem } },
         };
         // Durante uma gravação, clicar no ícone da bandeja para a gravação
         tray.Clicked += (_, _) =>
