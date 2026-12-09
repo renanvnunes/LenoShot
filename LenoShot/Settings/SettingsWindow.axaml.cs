@@ -80,6 +80,23 @@ public partial class SettingsWindow : ChromeWindow
         NotifyCopyToggle.IsChecked = _settings.NotifyOnCopy;
         NotifyCopyToggle.IsCheckedChanged += (_, _) => Update(s => s.NotifyOnCopy = NotifyCopyToggle.IsChecked == true);
 
+        // Imagens: menu no botão direito do gerenciador de arquivos e qualidade da conversão
+        FileManagerToggle.IsChecked = _settings.FileManagerIntegration;
+        FileManagerToggle.IsCheckedChanged += (_, _) =>
+        {
+            var on = FileManagerToggle.IsChecked == true;
+            Update(s => s.FileManagerIntegration = on);
+            _ = Task.Run(() => FileManagerIntegration.Apply(on));
+            if (on && !OperatingSystem.IsWindows())
+                FileManagerHint.Text = "Pronto. Se o item não aparecer, feche e abra o gerenciador de arquivos";
+        };
+        if (OperatingSystem.IsWindows())
+            FileManagerHint.Text = "Editar, converter e copiar como Base64. No Windows 11, fica em \"Mostrar mais opções\"";
+        int[] qualities = [100, 90, 75, 55];
+        ImageQualityCombo.SelectedIndex = Math.Max(0, Array.FindIndex(qualities, q => q <= _settings.ImageQuality));
+        ImageQualityCombo.SelectionChanged += (_, _) =>
+            Update(s => s.ImageQuality = qualities[Math.Clamp(ImageQualityCombo.SelectedIndex, 0, qualities.Length - 1)]);
+
         // Atraso do atalho
         DelayCombo.SelectedIndex = Math.Max(0, Array.IndexOf(DelayOptions, _settings.ShortcutDelaySeconds));
         DelayCombo.SelectionChanged += (_, _) =>

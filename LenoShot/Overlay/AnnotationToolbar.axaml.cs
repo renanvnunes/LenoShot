@@ -27,6 +27,8 @@ public partial class AnnotationToolbar : UserControl
     private SelectionCanvas? _canvas;
 
     public event EventHandler? SaveRequested;
+    /// <summary>"Salvar como cópia…" / "Salvar como…" (só quando o menu de salvar está ligado).</summary>
+    public event EventHandler? SaveAsRequested;
     public event EventHandler? CopyRequested;
     public event EventHandler? CloseRequested;
     public event EventHandler? ScrollCaptureRequested;
@@ -49,12 +51,17 @@ public partial class AnnotationToolbar : UserControl
             [Tool.Text] = TextButton,
             [Tool.Pixelate] = PixelateButton,
             [Tool.Blur] = BlurButton,
+            [Tool.Crop] = CropButton,
         };
         foreach (var (tool, button) in _toolButtons)
             button.Click += (_, _) => SelectTool(tool);
 
         UndoButton.Click += (_, _) => _canvas?.Undo();
-        SaveButton.Click += (_, _) => SaveRequested?.Invoke(this, EventArgs.Empty);
+        SaveButton.Click += (_, _) =>
+        {
+            if (!_saveMenu)
+                SaveRequested?.Invoke(this, EventArgs.Empty);
+        };
         CopyButton.Click += (_, _) => CopyRequested?.Invoke(this, EventArgs.Empty);
         CloseButton.Click += (_, _) => CloseRequested?.Invoke(this, EventArgs.Empty);
         ScrollButton.Click += (_, _) => ScrollCaptureRequested?.Invoke(this, EventArgs.Empty);
@@ -73,11 +80,32 @@ public partial class AnnotationToolbar : UserControl
         SaveButton.IsVisible = CopyButton.IsVisible = false;
         ClearButton.IsVisible = true;
         ThicknessDivider.IsVisible = ThicknessSlider.IsVisible = true;
-        _liveMode = true;
         ToolTip.SetTip(CloseButton, "Sair do modo desenho  (Esc)");
     }
 
-    private bool _liveMode;
+    /// <summary>Mostra a ferramenta de recorte (editor de imagem).</summary>
+    public bool ShowCropButton
+    {
+        get => CropButton.IsVisible;
+        set => CropButton.IsVisible = CropDivider.IsVisible = value;
+    }
+
+    private bool _saveMenu;
+
+    /// <summary>
+    /// Troca o "Salvar" por um menu com duas opções (editor): salvar direto e salvar como.
+    /// Ctrl+S faz a primeira e Ctrl+Shift+S a segunda.
+    /// </summary>
+    public void UseSaveMenu(string saveLabel, string saveAsLabel)
+    {
+        _saveMenu = true;
+        var save = new MenuItem { Header = saveLabel, InputGesture = new KeyGesture(Key.S, KeyModifiers.Control) };
+        var saveAs = new MenuItem { Header = saveAsLabel, InputGesture = new KeyGesture(Key.S, KeyModifiers.Control | KeyModifiers.Shift) };
+        save.Click += (_, _) => SaveRequested?.Invoke(this, EventArgs.Empty);
+        saveAs.Click += (_, _) => SaveAsRequested?.Invoke(this, EventArgs.Empty);
+        SaveButton.Flyout = new MenuFlyout { Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedRight, Items = { save, saveAs } };
+        ToolTip.SetTip(SaveButton, "Salvar  (Ctrl+S · Ctrl+Shift+S salva como)");
+    }
 
     /// <summary>Mostra os botões de captura com rolagem e de gravação (só fazem sentido na sobreposição).</summary>
     public bool ShowScrollButton
@@ -157,6 +185,9 @@ public partial class AnnotationToolbar : UserControl
         foreach (var (t, button) in _toolButtons)
             button.Classes.Set("selected", t == _canvas.CurrentTool);
 
+        // Fora do recorte, as anotações continuam ali; o recorte fica escurecido em volta
+        _canvas.InvalidateVisual();
+
         _canvas.Cursor = new Cursor(_canvas.CurrentTool switch
         {
             Tool.Text => StandardCursorType.Ibeam,
@@ -195,8 +226,28 @@ public partial class AnnotationToolbar : UserControl
         }
 
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+
+        // Recortando: Enter aplica (sai da ferramenta), Esc volta para a imagem inteira
+        if (_canvas.IsCropping)
+        {
+            if (e.Key == Key.Enter)
+            {
+                SelectTool(Tool.None);
+                return true;
+            }
+            if (e.Key == Key.Escape)
+            {
+                _canvas.ResetCrop();
+                SelectTool(Tool.None);
+                return true;
+            }
+        }
+
         switch (e.Key)
         {
+            case Key.S when ctrl && _saveMenu && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                SaveAsRequested?.Invoke(this, EventArgs.Empty); return true;
+            case Key.K when !ctrl && ShowCropButton: SelectTool(Tool.Crop); return true;
             case Key.Escape: CloseRequested?.Invoke(this, EventArgs.Empty); return true;
             case Key.Enter:
             case Key.C when ctrl: CopyRequested?.Invoke(this, EventArgs.Empty); return true;

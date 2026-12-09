@@ -39,6 +39,10 @@ public sealed class SelectionCanvas : Control
     private string? _toast;
     private Point _lastPointer;
 
+    /// <summary>Recortes feitos no editor (área anterior + quantas anotações havia), para o desfazer.</summary>
+    private readonly Stack<(Rect Previous, int AnnotationCount)> _cropHistory = new();
+    private Rect _cropBefore;
+
     public SelectionCanvas()
     {
         // Precisa de foco para receber o texto digitado (TextInput só vai ao elemento focado)
@@ -79,7 +83,28 @@ public sealed class SelectionCanvas : Control
     public double CurrentSize { get; set; } = 4;
 
     public bool IsEditingText => _editingText is not null;
-    public bool CanUndo => _annotations.Count > 0 || _cleared.Count > 0;
+    public bool CanUndo => _annotations.Count > 0 || _cleared.Count > 0 || _cropHistory.Count > 0;
+
+    /// <summary>Ferramenta de recorte ativa (só no editor).</summary>
+    public bool IsCropping => EditorMode && CurrentTool == Tool.Crop;
+
+    /// <summary>A área do editor é menor que a imagem inteira.</summary>
+    public bool IsCropped => EditorMode && SelectionRect is { } r &&
+                             (r.X > 0.5 || r.Y > 0.5 || r.Right < Width - 0.5 || r.Bottom < Height - 0.5);
+
+    /// <summary>A área recortada mudou (para atualizar o tamanho mostrado).</summary>
+    public event EventHandler? CropChanged;
+
+    /// <summary>Volta a área para a imagem inteira (desfazível).</summary>
+    public void ResetCrop()
+    {
+        if (!IsCropped || SelectionRect is not { } current)
+            return;
+        _cropHistory.Push((current, _annotations.Count));
+        SelectAll();
+        AnnotationsChanged?.Invoke(this, EventArgs.Empty);
+        CropChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     public event EventHandler? SelectionStarted;
     public event EventHandler? SelectionCompleted;
@@ -106,6 +131,21 @@ public sealed class SelectionCanvas : Control
         var pos = e.GetPosition(this);
         Focus();
         CommitText();
+
+        if (IsCropping)
+        {
+            // Recorte: bordas/cantos ajustam, dentro move, fora começa um retângulo novo
+            _cropBefore = SelectionRect ?? new Rect(Bounds.Size);
+            _anchor = pos;
+            _adjusting = HitTest(pos);
+            if (_adjusting != Edges.None)
+                _adjustStart = _cropBefore;
+            else
+                _selecting = true;
+            e.Pointer.Capture(this);
+            InvalidateVisual();
+            return;
+        }
 
         if (EditorMode && CurrentTool == Tool.None)
             return; // no editor não há seleção para criar: escolha uma ferramenta
@@ -156,7 +196,8 @@ public sealed class SelectionCanvas : Control
 
         if (_selecting)
         {
-            SelectionRect = new Rect(_anchor, pos).Normalize();
+            var end = IsCropping ? new Point(Math.Clamp(pos.X, 0, Bounds.Width), Math.Clamp(pos.Y, 0, Bounds.Height)) : pos;
+            SelectionRect = new Rect(_anchor, end).Normalize();
             InvalidateVisual();
         }
         else if (_adjusting != Edges.None)
@@ -176,7 +217,7 @@ public sealed class SelectionCanvas : Control
             _drawing.Drag(_anchor, pos);
             InvalidateVisual();
         }
-        else if (CurrentTool == Tool.None && !EditorMode)
+        else if ((CurrentTool == Tool.None && !EditorMode) || IsCropping)
         {
             Cursor = new Cursor(CursorFor(HitTest(pos)));
         }
@@ -188,6 +229,22 @@ public sealed class SelectionCanvas : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         e.Pointer.Capture(null);
+
+        if (IsCropping && (_selecting || _adjusting != Edges.None))
+        {
+            _selecting = false;
+            _adjusting = Edges.None;
+            if (SelectionRect is not { Width: >= 4, Height: >= 4 } done)
+                SelectionRect = _cropBefore; // clique sem arrastar: mantém o recorte anterior
+            else if (done != _cropBefore)
+            {
+                _cropHistory.Push((_cropBefore, _annotations.Count));
+                AnnotationsChanged?.Invoke(this, EventArgs.Empty);
+                CropChanged?.Invoke(this, EventArgs.Empty);
+            }
+            InvalidateVisual();
+            return;
+        }
 
         if (_adjusting != Edges.None)
         {
@@ -390,7 +447,14 @@ public sealed class SelectionCanvas : Control
 
     public void Undo()
     {
-        if (_annotations.Count > 0)
+        // O recorte mais recente é desfeito quando nenhuma anotação foi feita depois dele
+        if (_cropHistory.TryPeek(out var crop) && crop.AnnotationCount >= _annotations.Count)
+        {
+            _cropHistory.Pop();
+            SelectionRect = crop.Previous;
+            CropChanged?.Invoke(this, EventArgs.Empty);
+        }
+        else if (_annotations.Count > 0)
             _annotations.RemoveAt(_annotations.Count - 1);
         else if (_cleared.TryPop(out var cleared))
             _annotations.AddRange(cleared);
@@ -446,6 +510,8 @@ public sealed class SelectionCanvas : Control
             _drawing?.Render(context);
             if (_editingText is not null)
                 DrawEditingText(context, _editingText);
+            if (IsCropping || IsCropped)
+                DrawCrop(context, bounds);
             DrawToast(context);
             return;
         }
@@ -482,6 +548,48 @@ public sealed class SelectionCanvas : Control
         DrawPill(context, $"{px.Width} × {px.Height}", new Point(sel.Left, labelY), 12);
 
         DrawToast(context);
+    }
+
+    /// <summary>Recorte no editor: escurece o que fica de fora; com a ferramenta ativa, alças e tamanho.</summary>
+    private void DrawCrop(DrawingContext context, Rect bounds)
+    {
+        if (SelectionRect is not { } sel)
+            return;
+
+        var dim = IsCropping ? Dim : new SolidColorBrush(Color.FromArgb(170, 20, 20, 22));
+        context.FillRectangle(dim, new Rect(0, 0, bounds.Width, sel.Top));
+        context.FillRectangle(dim, new Rect(0, sel.Bottom, bounds.Width, bounds.Height - sel.Bottom));
+        context.FillRectangle(dim, new Rect(0, sel.Top, sel.Left, sel.Height));
+        context.FillRectangle(dim, new Rect(sel.Right, sel.Top, bounds.Width - sel.Right, sel.Height));
+
+        if (!IsCropping)
+            return;
+
+        context.DrawRectangle(null, Border, sel);
+        // Linhas dos terços: ajudam a enquadrar
+        var thirds = new Pen(new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)), 1);
+        for (var i = 1; i <= 2; i++)
+        {
+            context.DrawLine(thirds, new Point(sel.X + sel.Width * i / 3, sel.Top), new Point(sel.X + sel.Width * i / 3, sel.Bottom));
+            context.DrawLine(thirds, new Point(sel.Left, sel.Y + sel.Height * i / 3), new Point(sel.Right, sel.Y + sel.Height * i / 3));
+        }
+        // Cantos em "L", como nos editores de foto
+        var corner = new Pen(Brushes.White, 3, lineCap: PenLineCap.Square);
+        var len = Math.Min(16, Math.Min(sel.Width, sel.Height) / 3);
+        foreach (var (p, dx, dy) in new[] { (sel.TopLeft, 1, 1), (sel.TopRight, -1, 1), (sel.BottomLeft, 1, -1), (sel.BottomRight, -1, -1) })
+        {
+            context.DrawLine(corner, p, p + new Vector(dx * len, 0));
+            context.DrawLine(corner, p, p + new Vector(0, dy * len));
+        }
+
+        if (SelectionInPixels is { } px)
+        {
+            var labelY = sel.Top - 30 < 4 ? sel.Top + 8 : sel.Top - 30;
+            DrawPill(context, $"{px.Width} × {px.Height}", new Point(sel.Left, labelY), 12);
+        }
+        if (!_selecting && _adjusting == Edges.None)
+            DrawPill(context, "Arraste para recortar  ·  Enter aplica  ·  Esc volta à imagem inteira",
+                new Point(bounds.Width / 2, Math.Max(8, sel.Bottom - 44)), 12, center: true);
     }
 
     private static void DrawEditingText(DrawingContext context, TextAnnotation text)

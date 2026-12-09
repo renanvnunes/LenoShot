@@ -47,6 +47,7 @@ public sealed class SingleInstance : IDisposable
             using var client = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             client.Connect(new UnixDomainSocketEndPoint(SocketPath));
             client.Send(Encoding.UTF8.GetBytes(command));
+            client.Shutdown(SocketShutdown.Send); // fim da mensagem: o servidor lê até aqui
             return true;
         }
         catch (SocketException)
@@ -70,14 +71,29 @@ public sealed class SingleInstance : IDisposable
 
     private async Task AcceptLoop(Action<string> onCommand, CancellationToken ct)
     {
-        var buffer = new byte[256];
+        var buffer = new byte[4096];
         while (!ct.IsCancellationRequested)
         {
             try
             {
                 using var client = await _server.AcceptAsync(ct);
-                var read = await client.ReceiveAsync(buffer, SocketFlags.None, ct);
-                var command = Encoding.UTF8.GetString(buffer, 0, read).Trim();
+                // Lê até o cliente fechar o envio (vários caminhos de arquivo podem passar de um bloco).
+                // Limite de 1 MB e 2 s, para um cliente com problema não travar o laço.
+                using var message = new MemoryStream();
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(TimeSpan.FromSeconds(2));
+                try
+                {
+                    int read;
+                    while (message.Length < 1 << 20 &&
+                           (read = await client.ReceiveAsync(buffer, SocketFlags.None, timeout.Token)) > 0)
+                        message.Write(buffer, 0, read);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    // cliente antigo que não fecha o envio: usa o que chegou
+                }
+                var command = Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length).Trim();
                 if (command.Length > 0)
                     onCommand(command);
             }

@@ -6,8 +6,14 @@ using Avalonia.Platform;
 namespace LenoShot.Capture;
 
 /// <summary>Pixels de uma captura de tela em BGRA 32 bits.</summary>
-public sealed class ScreenImage(int width, int height, byte[] pixels)
+public sealed class ScreenImage(int width, int height, byte[] pixels, bool hasAlpha = false)
 {
+    /// <summary>
+    /// Tem transparência (imagem aberta de um PNG, por exemplo). Nesse caso os pixels são BGRA
+    /// pré-multiplicados; capturas de tela são sempre opacas.
+    /// </summary>
+    public bool HasAlpha { get; } = hasAlpha;
+
     public int Width { get; } = width;
     public int Height { get; } = height;
     public byte[] Pixels { get; } = pixels;
@@ -57,7 +63,7 @@ public sealed class ScreenImage(int width, int height, byte[] pixels)
             new PixelSize(Math.Max(rect.Width, 1), Math.Max(rect.Height, 1)),
             new Vector(96, 96),
             PixelFormat.Bgra8888,
-            AlphaFormat.Opaque);
+            HasAlpha ? AlphaFormat.Premul : AlphaFormat.Opaque);
 
         using var buffer = bitmap.Lock();
         for (var y = 0; y < rect.Height; y++)

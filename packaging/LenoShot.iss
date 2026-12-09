@@ -104,5 +104,16 @@ begin
   // Remove o início automático mesmo se ele foi ligado pelas configurações do app.
   // As preferências em %APPDATA%\LenoShot e as capturas salvas ficam (são do usuário).
   if CurUninstallStep = usUninstall then
+  begin
     RegDeleteValue(HKEY_CURRENT_USER, '{#RunKey}', '{#AppName}');
+    // Menu do botão direito sobre imagens (criado pelo app; ver FileManagerIntegration.cs)
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\SystemFileAssociations\image\shell\LenoShot');
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\SystemFileAssociations\.webp\shell\LenoShot');
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\SystemFileAssociations\.avif\shell\LenoShot');
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\SystemFileAssociations\.heic\shell\LenoShot');
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\SystemFileAssociations\.heif\shell\LenoShot');
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\SystemFileAssociations\.jfif\shell\LenoShot');
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\SystemFileAssociations\.ico\shell\LenoShot');
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\Applications\{#AppExe}');
+  end;
 end;

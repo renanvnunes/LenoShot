@@ -4,6 +4,12 @@
              x:Class="LenoShot.Overlay.AnnotationToolbar">
   <Border Classes="toolbar">
     <StackPanel Orientation="Horizontal" Spacing="2">
+      <!-- Recorte (só no editor) -->
+      <Button Classes="tool" x:Name="CropButton" IsVisible="False" ToolTip.Tip="Recortar  (K)">
+        <local:LineIcon Data="M6 2 V18 H22 M2 6 H18 V22" />
+      </Button>
+      <Rectangle Classes="divider" x:Name="CropDivider" IsVisible="False" />
+
       <!-- Ferramentas -->
       <Button Classes="tool" x:Name="LineButton" ToolTip.Tip="Linha  (L)">
         <local:LineIcon Data="M5 19 L19 5" />

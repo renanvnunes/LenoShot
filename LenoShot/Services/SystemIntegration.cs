@@ -18,7 +18,7 @@ public static class SystemIntegration
         Environment.ProcessPath?.StartsWith("/usr/", StringComparison.Ordinal) == true;
 
     /// <summary>Comando usado por atalhos, menu e início automático.</summary>
-    private static string LauncherPath => IsSystemInstall
+    internal static string LauncherPath => IsSystemInstall
         ? "/usr/bin/LenoShot"
         : Path.Combine(Home, ".local", "bin", "LenoShot");
 
@@ -543,7 +543,7 @@ public static class SystemIntegration
 
     internal static Task<string?> RunAsync(string file, IEnumerable<string> args) => Run(file, args);
 
-    private static async Task<string?> Run(string file, IEnumerable<string> args)
+    internal static async Task<string?> Run(string file, IEnumerable<string> args)
     {
         try
         {

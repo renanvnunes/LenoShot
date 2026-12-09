@@ -45,13 +45,14 @@ public sealed class CameraWindow : FloatingWindow
 
     public int WidthPx => _widthPx;
     public bool IsCircle => _circle;
-    public int BorderThickness { get; private set; } = 3;
+    /// <summary>Espessura atual do anel colorido em volta da câmera, em pixels.</summary>
+    public int RingThickness { get; private set; } = 3;
 
     /// <summary>Espessura da borda colorida (0 a 12; 0 = sem borda).</summary>
     public void SetBorder(int thickness)
     {
-        BorderThickness = Math.Clamp(thickness, 0, 12);
-        _ring.BorderThickness = new Thickness(BorderThickness);
+        RingThickness = Math.Clamp(thickness, 0, 12);
+        _ring.BorderThickness = new Thickness(RingThickness);
         AppearanceChanged?.Invoke(this, EventArgs.Empty);
     }
 

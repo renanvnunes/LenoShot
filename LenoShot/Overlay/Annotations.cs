@@ -19,6 +19,8 @@ public enum Tool
     Text,
     Pixelate,
     Blur,
+    /// <summary>Recorte (só no editor): ajusta a área que será salva/copiada.</summary>
+    Crop,
 }
 
 /// <summary>

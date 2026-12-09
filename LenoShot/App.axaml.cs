@@ -5,6 +5,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using LenoShot.About;
 using LenoShot.Capture;
+using LenoShot.Controls;
 using LenoShot.Overlay;
 using LenoShot.Recording;
 using LenoShot.Services;
@@ -42,6 +43,7 @@ public partial class App : Application
 
             SetupTray(desktop);
             SystemIntegration.InstallDesktopEntry();
+            _ = Task.Run(() => FileManagerIntegration.Apply());
             _ = Task.Run(SystemIntegration.UpdateDesktopIcons);
             _ = Task.Run(SystemIntegration.EnsureLinuxDefaultShortcutAsync);
             _ = Task.Run(UpdateService.AutoUpdateAsync);
@@ -73,6 +75,14 @@ public partial class App : Application
 
     private void HandleCommand(string command)
     {
+        // Comandos com arquivos chegam como "comando\ncaminho\ncaminho…" (ver Program)
+        if (command.Contains('\n') || command is "edit-image" or "paste-image")
+        {
+            var lines = command.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            HandleFileCommand(lines[0], lines.Skip(1).ToList());
+            return;
+        }
+
         var parts = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         switch (parts.FirstOrDefault())
         {
@@ -116,6 +126,73 @@ public partial class App : Application
             case "quit":
                 (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();
                 break;
+        }
+    }
+
+    // ───────────── Imagens (gerenciador de arquivos e bandeja) ─────────────
+
+    // O Explorer do Windows abre um processo por arquivo selecionado: os pedidos que chegam
+    // juntos (até 350 ms entre eles) viram um lote só, para abrir um único menu de conversão.
+    private readonly Dictionary<string, List<string>> _pendingFiles = [];
+    private DispatcherTimer? _fileBatchTimer;
+
+    private void HandleFileCommand(string verb, List<string> paths)
+    {
+        switch (verb)
+        {
+            case "paste-image":
+                _ = ImageActions.EditFromClipboardAsync();
+                return;
+            case "edit-image" when paths.Count == 0:
+                _ = ImageActions.PickAndEditAsync();
+                return;
+            case "edit-image" or "convert-image" or "copy-base64":
+                break;
+            default:
+                return;
+        }
+
+        if (!_pendingFiles.TryGetValue(verb, out var list))
+            _pendingFiles[verb] = list = [];
+        list.AddRange(paths.Where(p => !list.Contains(p)));
+
+        _fileBatchTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        _fileBatchTimer.Stop();
+        _fileBatchTimer.Tick -= FlushFileCommands;
+        _fileBatchTimer.Tick += FlushFileCommands;
+        _fileBatchTimer.Start();
+    }
+
+    private void FlushFileCommands(object? sender, EventArgs e)
+    {
+        _fileBatchTimer?.Stop();
+        var batch = _pendingFiles.ToList();
+        _pendingFiles.Clear();
+
+        foreach (var (verb, paths) in batch)
+        {
+            var images = paths.Where(ImageIO.IsSupported).ToList();
+            if (images.Count == 0)
+            {
+                SystemIntegration.Notify("Formato não suportado", string.Join(", ", paths.Select(Path.GetFileName).Take(3)));
+                continue;
+            }
+            switch (verb)
+            {
+                case "edit-image":
+                    // Uma janela por imagem, com limite para uma seleção enorme não abrir dezenas
+                    foreach (var path in images.Take(8))
+                        _ = ImageActions.EditAsync(path);
+                    if (images.Count > 8)
+                        SystemIntegration.Notify("Muitas imagens", "Abertas as 8 primeiras no editor");
+                    break;
+                case "convert-image":
+                    _ = ConvertMenuWindow.ShowForAsync(images);
+                    break;
+                case "copy-base64":
+                    _ = ImageActions.CopyBase64Async(images[0]);
+                    break;
+            }
         }
     }
 
@@ -344,6 +421,12 @@ public partial class App : Application
         var editVideoItem = new NativeMenuItem("Editar vídeo…");
         editVideoItem.Click += (_, _) => _ = PickAndEditVideoAsync();
 
+        var pickImageItem = new NativeMenuItem("Escolher arquivo…");
+        pickImageItem.Click += (_, _) => _ = ImageActions.PickAndEditAsync();
+        var pasteImageItem = new NativeMenuItem("Colar da área de transferência");
+        pasteImageItem.Click += (_, _) => _ = ImageActions.EditFromClipboardAsync();
+        var editImageItem = new NativeMenuItem("Editar imagem") { Menu = new NativeMenu { Items = { pickImageItem, pasteImageItem } } };
+
         var settingsItem = new NativeMenuItem("Configurações…");
         settingsItem.Click += (_, _) => OpenSettings();
 
@@ -357,7 +440,7 @@ public partial class App : Application
         {
             Icon = AppIcon.Create(),
             ToolTipText = "LenoShot",
-            Menu = new NativeMenu { Items = { captureItem, delayItem, new NativeMenuItemSeparator(), recordItem, _zoomItem, _drawItem, _pauseItem, _stopItem, _cancelItem, editVideoItem, new NativeMenuItemSeparator(), settingsItem, aboutItem, new NativeMenuItemSeparator(), quitItem } },
+            Menu = new NativeMenu { Items = { captureItem, delayItem, new NativeMenuItemSeparator(), recordItem, _zoomItem, _drawItem, _pauseItem, _stopItem, _cancelItem, editVideoItem, new NativeMenuItemSeparator(), editImageItem, new NativeMenuItemSeparator(), settingsItem, aboutItem, new NativeMenuItemSeparator(), quitItem } },
         };
         // Durante uma gravação, clicar no ícone da bandeja para a gravação
         tray.Clicked += (_, _) =>

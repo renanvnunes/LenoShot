@@ -82,6 +82,14 @@ public sealed class AppSettings
     public bool AutoUpdate { get; set; }
     public DateTime LastUpdateCheck { get; set; }
 
+    // ───────────── Imagens ─────────────
+
+    /// <summary>Qualidade (0–100) ao converter para JPG, WebP e AVIF.</summary>
+    public int ImageQuality { get; set; } = 90;
+
+    /// <summary>Itens do LenoShot no menu do botão direito do gerenciador de arquivos (editar, converter, Base64).</summary>
+    public bool FileManagerIntegration { get; set; } = true;
+
     // ───────────── Persistência ─────────────
 
     private static readonly string FilePath = Path.Combine(

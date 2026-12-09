@@ -203,6 +203,36 @@
         </Border>
       </StackPanel>
 
+      <!-- Imagens -->
+      <StackPanel>
+        <TextBlock Classes="section" Text="IMAGENS" />
+        <Border Classes="group">
+          <StackPanel>
+            <Grid Classes="row" ColumnDefinitions="*,Auto">
+              <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                <TextBlock Classes="label" Text="Menu no botão direito sobre imagens" />
+                <TextBlock Classes="hint" x:Name="FileManagerHint" TextWrapping="Wrap"
+                           Text="Editar com LenoShot, converter para outro formato e copiar como Base64" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" x:Name="FileManagerToggle" VerticalAlignment="Center" />
+            </Grid>
+            <Rectangle Classes="sep" />
+            <Grid Classes="row" ColumnDefinitions="*,Auto">
+              <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                <TextBlock Classes="label" Text="Qualidade ao converter" />
+                <TextBlock Classes="hint" Text="Para JPG, WebP e AVIF. Mais qualidade = arquivo maior" />
+              </StackPanel>
+              <ComboBox Grid.Column="1" x:Name="ImageQualityCombo" MinWidth="110" VerticalAlignment="Center">
+                <ComboBoxItem Content="Máxima" />
+                <ComboBoxItem Content="Alta" />
+                <ComboBoxItem Content="Média" />
+                <ComboBoxItem Content="Baixa" />
+              </ComboBox>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
       <!-- Vídeo -->
       <StackPanel>
         <TextBlock Classes="section" Text="GRAVAÇÃO DE TELA" />

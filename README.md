@@ -22,7 +22,12 @@ A barra de ferramentas traz as anotações, as cores, desfazer, captura com rola
 - **Captura com atraso** (ex.: 5 segundos) para abrir menus e tooltips antes de capturar.
 - **Captura com rolagem** para páginas e janelas longas, emendando tudo em uma única imagem.
 - **Gravação de tela** da área selecionada em MP4, com microfone e áudio do PC, pausa, zoom (lupa no mouse) e desenho ao vivo.
+- **Editar qualquer imagem** com as mesmas ferramentas de anotação: pelo botão direito do mouse no gerenciador de arquivos ("LenoShot → Editar com LenoShot") ou pela bandeja (escolher um arquivo ou colar a imagem copiada). Fotos grandes abrem ajustadas à janela e são salvas em resolução cheia, como cópia `-editada` ao lado do original.
+- **Converter imagens** pelo botão direito: um menu circular aberto no mouse converte para PNG, JPG, WebP, AVIF, GIF, BMP, TIFF ou ICO, como cópia ao lado do original (funciona com vários arquivos selecionados).
+- **Copiar como Base64** pelo botão direito: copia a imagem como data URI (`data:image/png;base64,…`), pronta para HTML e CSS.
 - **Fica na bandeja** do sistema, pronto para o atalho; pode iniciar junto com a sessão.
+
+O menu do botão direito aparece no Nautilus (submenu "LenoShot"; com o pacote `python3-nautilus`, ou em "Scripts" sem ele), no Nemo, no Dolphin e no Explorer do Windows (no Windows 11, em "Mostrar mais opções"). Em qualquer gerenciador, o LenoShot também aparece em "Abrir com". Dá para desligar em Configurações → Imagens.
 
 ## Configurações
 
@@ -83,6 +88,11 @@ LenoShot capture --delay 5   # captura após 5 segundos
 LenoShot settings            # abre as configurações
 LenoShot about               # abre a tela Sobre
 LenoShot quit                # encerra o app
+
+LenoShot edit-image foto.jpg          # abre a imagem no editor (sem arquivo: escolhe um)
+LenoShot paste-image                  # abre no editor a imagem copiada
+LenoShot convert-image a.png b.png    # menu circular de conversão
+LenoShot copy-base64 logo.png         # copia como data URI
 ```
 
 Se o LenoShot já estiver rodando, o comando é repassado à instância existente.
