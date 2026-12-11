@@ -1,6 +1,6 @@
 # LenoShot
 
-Captura de tela minimalista para Linux (X11) e Windows 10/11. Selecione uma área, anote na hora e copie, salve ou grave em vídeo — tudo em uma única sobreposição, sem abrir um editor separado.
+Captura de tela minimalista para Linux (X11) e Windows 10/11. Selecione uma área, anote na hora e copie, salve, fixe na tela ou grave em vídeo — tudo em uma única sobreposição, sem abrir um editor separado.
 
 Feito com [Avalonia](https://avaloniaui.net/) e .NET 10, compilado com Native AOT (inicia rápido e usa pouca memória).
 
@@ -10,28 +10,89 @@ Aperte o atalho (padrão: **Print**), arraste para selecionar a área e use a ba
 
 ![Demonstração: selecionar, anotar e copiar](docs/images/demo.gif)
 
-A barra de ferramentas traz as anotações, as cores, desfazer, captura com rolagem, gravação, salvar e copiar:
+A barra traz as anotações, as cores, desfazer, captura com rolagem, extrair texto, fixar na tela, sombra, gravação, salvar e copiar. Cada ferramenta tem um atalho de uma letra (passe o mouse sobre o botão para ver).
 
 ![Seleção de área com barra de anotações](docs/images/capture.png)
 
 ## Recursos
 
+### Captura
+
 - **Captura de área** em um ou mais monitores, com a imagem congelada enquanto você seleciona.
-- **Anotações:** caneta, setas, retângulos, elipses, marcadores numerados, marca-texto, texto e pixelização, com paleta de cores e desfazer.
-- **Copiar ou salvar** a captura com um clique, com notificação opcional.
+- **Copiar ou salvar** com um clique (`Enter` / `Ctrl+C` copia, `Ctrl+S` salva), com notificação opcional.
 - **Captura com atraso** (ex.: 5 segundos) para abrir menus e tooltips antes de capturar.
 - **Captura com rolagem** para páginas e janelas longas, emendando tudo em uma única imagem.
-- **Gravação de tela** da área selecionada em MP4, com microfone e áudio do PC, pausa, zoom (lupa no mouse) e desenho ao vivo.
+
+### Anotações
+
+Caneta, linha, setas, retângulos, elipses, marcadores numerados, marca-texto, texto, **pixelizar** e **desfocar** (para esconder dados sensíveis), com paleta de cores, espessura e desfazer. `Delete` apaga todas as marcações.
+
+### Fixar na tela
+
+Aperte **F** (ou o botão de alfinete) e a captura vira uma janela sempre por cima das outras, ótima para comparar ou copiar algo de uma tela para outra. Arraste para mover, use a roda do mouse para mudar o tamanho e feche com `Esc`, duplo clique ou botão direito.
+
+![Fixar a captura na tela, mover e redimensionar](docs/images/pin.gif)
+
+### Sombra e cantos arredondados
+
+O botão de moldura aplica uma sombra suave e cantos arredondados à captura, com prévia ao vivo. O app lembra o arredondamento e a intensidade escolhidos.
+
+![Sombra e cantos arredondados com prévia](docs/images/shadow.gif)
+
+### Extrair texto (OCR)
+
+Aperte **X** para reconhecer o texto da área selecionada. O resultado abre já selecionado, pronto para copiar, com atalhos de limpeza: **só números**, **uma linha**, **MAIÚSCULAS**, **minúsculas** e **voltar ao original** (aplicam à seleção ou ao texto inteiro).
+
+![Extrair texto da tela e limpar o resultado](docs/images/ocr.gif)
+
+Usa o [Tesseract](https://github.com/tesseract-ocr/tesseract): no Windows ele já vai no instalador; no Linux é instalado junto do pacote `.deb` (`tesseract-ocr` e `tesseract-ocr-por`).
+
+### Conta-gotas
+
+Pela bandeja ou com `LenoShot pick-color`: a tela congela e uma lupa de pixels mostra a cor sob o cursor. Clique para copiar; `Tab` alterna entre **HEX**, **RGB** e **HSL**; a roda do mouse muda o zoom e as setas movem 1 pixel.
+
+![Conta-gotas com lupa e troca de formato](docs/images/color-picker.gif)
+
+### Gravação de tela
+
+Grava a área selecionada (tecla **V**) em MP4, WebM ou GIF, com microfone, áudio do PC e **câmera** sobreposta (em retângulo ou círculo). Durante a gravação dá para pausar, aplicar **zoom** (lupa que segue o mouse) e **desenhar ao vivo** sobre a tela.
+
+![Gravação com zoom e desenho ao vivo](docs/images/recording.gif)
+
+### Editor de vídeo
+
+Ao parar a gravação, o vídeo abre no editor (também dá para abrir qualquer vídeo com `LenoShot edit-video`):
+
+- **Cortar** o início e o fim pelas alças da linha do tempo.
+- **Selecionar trechos** para **mudar a velocidade** (0,5× a 4×) ou **remover**; os trechos continuam editáveis depois.
+- **Anotar** com caneta, retângulo, seta, texto, desfoque e pixelização, cada anotação com seu tempo na tela (arraste a barra dela para ajustar).
+- **Exportar** em MP4, WebM ou GIF, em 480p a 1080p ou no tamanho original, com ou sem áudio — ou descartar a gravação.
+
+![Editor de vídeo: cortar, acelerar um trecho, anotar e exportar](docs/images/video-editor.gif)
+
+### Histórico
+
+As últimas capturas salvas ficam a um clique, na bandeja ou com `LenoShot history`: copiar, editar, abrir a pasta ou excluir.
+
+![Histórico de capturas](docs/images/history.png)
+
+### Imagens no gerenciador de arquivos
+
 - **Editar qualquer imagem** com as mesmas ferramentas de anotação: pelo botão direito do mouse no gerenciador de arquivos ("LenoShot → Editar com LenoShot") ou pela bandeja (escolher um arquivo ou colar a imagem copiada). Fotos grandes abrem ajustadas à janela e são salvas em resolução cheia, como cópia `-editada` ao lado do original.
 - **Converter imagens** pelo botão direito: um menu circular aberto no mouse converte para PNG, JPG, WebP, AVIF, GIF, BMP, TIFF ou ICO, como cópia ao lado do original (funciona com vários arquivos selecionados).
 - **Copiar como Base64** pelo botão direito: copia a imagem como data URI (`data:image/png;base64,…`), pronta para HTML e CSS.
-- **Fica na bandeja** do sistema, pronto para o atalho; pode iniciar junto com a sessão.
+
+![Menu circular de conversão de imagens](docs/images/convert.gif)
 
 O menu do botão direito aparece no Nautilus (submenu "LenoShot"; com o pacote `python3-nautilus`, ou em "Scripts" sem ele; na primeira vez o app pergunta se pode reiniciar o Nautilus), no Nemo, no Dolphin e no Explorer do Windows (no Windows 11, em "Mostrar mais opções"). Em qualquer gerenciador, o LenoShot também aparece em "Abrir com". Dá para desligar em Configurações → Imagens.
 
+### Sempre à mão
+
+Fica na **bandeja** do sistema, pronto para o atalho, e pode iniciar junto com a sessão.
+
 ## Configurações
 
-Atalho de captura, atraso, pastas de destino (imagens e vídeos), quadros por segundo da gravação e início com o sistema.
+Cor do app, atalho de captura, atraso, pastas de destino (imagens e vídeos), gravação (quadros por segundo, câmera, microfone), integração com o gerenciador de arquivos, atualização automática e início com o sistema.
 
 ![Janela de configurações](docs/images/settings.png)
 
@@ -46,7 +107,7 @@ packaging/build-deb.sh
 sudo apt install ./dist/lenoshot_*_amd64.deb
 ```
 
-Dependências principais: `ffmpeg` e `pulseaudio-utils` (gravação), além de bibliotecas X11 (`libx11-6`, `libxtst6`, `libxinerama1`, ...), todas instaladas pelo `apt`.
+Dependências principais: `ffmpeg` e `pulseaudio-utils` (gravação), além de bibliotecas X11 (`libx11-6`, `libxtst6`, `libxinerama1`, ...), todas instaladas pelo `apt`. O OCR usa `tesseract-ocr` e `tesseract-ocr-por`, recomendados pelo pacote.
 
 ### Windows
 
@@ -55,7 +116,7 @@ Gere o instalador `.exe` e instale:
 ```powershell
 winget install JRSoftware.InnoSetup   # só na primeira vez
 powershell -ExecutionPolicy Bypass -File packaging/build-windows.ps1 -Installer -NoAot
-.\dist\LenoShot_0.4.3_win-x64-setup.exe
+.\dist\LenoShot_<versão>_win-x64-setup.exe
 ```
 
 O instalador sai em `dist/LenoShot_<versão>_win-x64-setup.exe`, junto com uma pasta e um `.zip` (versão portátil: basta abrir o `LenoShot.exe`).
@@ -65,6 +126,7 @@ Variações do comando:
 - **Sem `-NoAot`:** compila com Native AOT (executável menor e mais rápido), mas precisa das ferramentas de C++ do Visual Studio.
 - **Sem `-Installer`:** gera só a pasta e o `.zip`, sem o Inno Setup.
 - **Com `-NoFfmpeg`:** não inclui o ffmpeg (pacote bem menor, mas a gravação de tela depende de o usuário instalá-lo).
+- **Com `-NoTesseract`:** não inclui o Tesseract (o "Extrair texto" pede ao usuário que o instale).
 
 O instalador não pede administrador (instala em `%LOCALAPPDATA%\Programs\LenoShot`), cria o atalho no menu Iniciar, oferece iniciar com o Windows e aparece em "Aplicativos instalados" com desinstalador. Ao atualizar ou desinstalar, ele fecha o LenoShot se estiver aberto. Aceita os parâmetros silenciosos do Inno Setup (`/VERYSILENT`, `/TASKS=autostart`).
 
@@ -85,6 +147,8 @@ Diferenças no Windows:
 ```bash
 LenoShot capture             # captura uma área
 LenoShot capture --delay 5   # captura após 5 segundos
+LenoShot pick-color          # conta-gotas
+LenoShot history             # histórico de capturas
 LenoShot settings            # abre as configurações
 LenoShot about               # abre a tela Sobre
 LenoShot quit                # encerra o app
@@ -93,6 +157,13 @@ LenoShot edit-image foto.jpg          # abre a imagem no editor (sem arquivo: es
 LenoShot paste-image                  # abre no editor a imagem copiada
 LenoShot convert-image a.png b.png    # menu circular de conversão
 LenoShot copy-base64 logo.png         # copia como data URI
+LenoShot edit-video video.mp4         # abre o vídeo no editor
+
+LenoShot record-pause        # durante a gravação: pausa / continua
+LenoShot record-zoom         # liga / desliga o zoom no mouse
+LenoShot record-draw         # liga / desliga o desenho ao vivo
+LenoShot record-stop         # para e abre o editor
+LenoShot record-cancel       # descarta a gravação
 ```
 
 Se o LenoShot já estiver rodando, o comando é repassado à instância existente.
@@ -109,8 +180,21 @@ dotnet run --project LenoShot
 LenoShot/     código do app (projeto Avalonia)
               Capture/Platform.cs escolhe X11 (Linux) ou Win32 (Windows)
 packaging/    scripts que geram o .deb e o pacote/instalador do Windows
-docs/images/  imagens deste README
+docs/images/  imagens e GIFs deste README
+docs/demo/    roteiros que geram essas imagens
 ```
+
+### Regravar as demonstrações
+
+Os GIFs e capturas deste README são gerados por script, numa tela virtual (Xvfb) com um painel fictício: nada aparece no seu monitor e o app roda isolado (configuração, D-Bus e pastas próprios), sem tocar no LenoShot instalado nem nas configurações do sistema.
+
+```bash
+sudo apt install xvfb xdotool ffmpeg python3-pil python3-gi gir1.2-gtk-3.0 openbox
+docs/demo/record.sh              # todas as cenas → docs/images/
+docs/demo/record.sh ocr pin      # só algumas (nomes em docs/demo/scenes/)
+```
+
+Cada cena é um roteiro curto em `docs/demo/scenes/` (mouse e teclado via `xdotool`). Ao mudar a interface, ajuste as coordenadas do roteiro e rode de novo.
 
 ## Licença
 

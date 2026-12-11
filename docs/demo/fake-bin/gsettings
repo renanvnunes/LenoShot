@@ -1,0 +1,8 @@
+#!/bin/sh
+# gsettings falso das demonstrações: o LenoShot vê o atalho de captura como "Print" e nada é
+# gravado nas configurações do GNOME de verdade (todas as escritas são ignoradas).
+case "$1 $2 $3" in
+  "get org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"*"/LenoShot/ binding")
+    echo "'${DEMO_SHORTCUT_GNOME:-Print}'" ;;
+esac
+exit 0
